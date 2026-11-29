@@ -1,7 +1,6 @@
 # file:     tests/test_prefill.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  prefilled episodes start with the flawed tool already failed; tool order is respected
 # updated:  2026-11-29
 

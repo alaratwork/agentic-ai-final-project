@@ -1,7 +1,6 @@
 # file:     harness/grader.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  read the FINAL line and compare it with the clean and perturbed answers
 # updated:  2026-11-22
 

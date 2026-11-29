@@ -1,7 +1,6 @@
 # file:     scripts/smoke_openrouter.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  check each paid model end to end on openrouter before the pilot (a few cents)
 # updated:  2026-11-29
 

@@ -1,7 +1,6 @@
 # file:     harness/capabilities/base.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   alara hakki
 # purpose:  shared contract every capability follows
 # updated:  2026-11-22 (archit gupta: _make_handler validates before decide; stable_int moved here)
 

@@ -1,7 +1,6 @@
 # file:     tests/test_run_experiment.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  the runner resumes, retries errors, replays from cache, guards the budget, runs in parallel
 # updated:  2026-11-29
 

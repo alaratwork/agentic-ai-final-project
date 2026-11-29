@@ -1,7 +1,6 @@
 # file:     harness/episodes.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  expand the conditions and a run config into the full list of episode specs
 # updated:  2026-11-29
 

@@ -1,7 +1,6 @@
 # file:     harness/prefill.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  the first, already-failed call of a prefilled episode
 # updated:  2026-11-29
 

@@ -1,7 +1,6 @@
 # file:     harness/runner.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  run one episode spec end to end - servers, prompt, prefill, agent, grade, record
 # updated:  2026-11-29
 

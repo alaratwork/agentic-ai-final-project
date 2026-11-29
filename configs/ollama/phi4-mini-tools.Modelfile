@@ -1,7 +1,6 @@
 # file:     configs/ollama/phi4-mini-tools.Modelfile
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  phi-4-mini with a corrected tool-calling template (same weights)
 # updated:  2026-11-22
 #

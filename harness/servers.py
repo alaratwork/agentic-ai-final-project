@@ -1,7 +1,6 @@
 # file:     harness/servers.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  one fastmcp server per capability, exposing tools a and b over stdio
 # updated:  2026-11-23
 

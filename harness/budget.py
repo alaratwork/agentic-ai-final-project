@@ -1,7 +1,6 @@
 # file:     harness/budget.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  read the provider-reported cost of each reply and stop a run at its budget
 # updated:  2026-11-29
 

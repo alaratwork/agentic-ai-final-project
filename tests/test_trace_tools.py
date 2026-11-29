@@ -1,7 +1,6 @@
 # file:     tests/test_trace_tools.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  the trace viewer shows what the agent saw and escapes it; the audit sampler and scorer work
 # updated:  2026-11-29
 

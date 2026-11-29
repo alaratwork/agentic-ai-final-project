@@ -1,7 +1,6 @@
 # file:     harness/capabilities/forecast.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   alara hakki
 # purpose:  forecast capability - daily high, sky and rain chance by town and date
 # updated:  2026-11-22 (archit gupta: stable_int now imported from base.py)
 

@@ -1,7 +1,6 @@
 # file:     tests/test_capabilities.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   alara hakki
 # purpose:  every task has a clean answer and a silent, deterministic perturbation
 # updated:  2026-11-22 (archit gupta: uses the shared capability registry)
 

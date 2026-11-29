@@ -1,7 +1,6 @@
 # file:     tests/test_metrics.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  every metric on small hand-made records, answers worked out by hand
 # updated:  2026-11-29
 

@@ -1,7 +1,6 @@
 # file:     tests/test_agent.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  the agent loop stops at the step cap, logs tool calls, and ends on an answer
 # updated:  2026-11-22
 

@@ -1,7 +1,6 @@
 # file:     harness/logger.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  one jsonl record per episode, failures included
 # updated:  2026-11-29
 

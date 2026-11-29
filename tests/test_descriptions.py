@@ -1,7 +1,6 @@
 # file:     tests/test_descriptions.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  fact sheets match the code; rich and poor state every fact and no quality claims
 # updated:  2026-11-23
 

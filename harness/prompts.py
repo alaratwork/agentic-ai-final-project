@@ -1,7 +1,6 @@
 # file:     harness/prompts.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  build the system and user messages for an episode, with the study b note
 # updated:  2026-11-29
 

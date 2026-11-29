@@ -1,7 +1,6 @@
 # file:     harness/capabilities/stock.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  stock capability - units on hand, reserved and available for a sku at a warehouse
 # updated:  2026-11-22
 

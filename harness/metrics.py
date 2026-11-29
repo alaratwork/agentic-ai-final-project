@@ -1,7 +1,6 @@
 # file:     harness/metrics.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  episode records -> rates, intervals and hypothesis checks (fp2 table 2)
 # updated:  2026-11-29
 

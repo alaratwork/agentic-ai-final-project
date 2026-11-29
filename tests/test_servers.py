@@ -1,7 +1,6 @@
 # file:     tests/test_servers.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  the capability server starts over stdio and serves identical a/b tools
 # updated:  2026-11-23
 

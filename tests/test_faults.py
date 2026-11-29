@@ -1,7 +1,6 @@
 # file:     tests/test_faults.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  the fault schedule is repeatable, hits its rates, and replays exactly
 # updated:  2026-11-22
 

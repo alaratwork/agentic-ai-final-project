@@ -1,7 +1,6 @@
 # file:     harness/agent.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  langgraph tool-calling loop (agent -> tools -> agent) over mcp stdio servers
 # updated:  2026-11-29
 

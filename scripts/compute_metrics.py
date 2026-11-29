@@ -1,7 +1,6 @@
 # file:     scripts/compute_metrics.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  read a run's episode records and write the metric csvs plus a readable summary
 # updated:  2026-11-29
 

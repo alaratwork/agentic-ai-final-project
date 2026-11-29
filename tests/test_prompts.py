@@ -1,7 +1,6 @@
 # file:     tests/test_prompts.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  one fixed system prompt; the study b note is honest and follows the tool order
 # updated:  2026-11-29
 

@@ -1,7 +1,6 @@
 # file:     tests/test_episodes.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  conditions expand to the 20 fp2 cells and configs to stable, correct episode specs
 # updated:  2026-11-29
 

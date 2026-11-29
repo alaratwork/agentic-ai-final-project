@@ -1,7 +1,6 @@
 # file:     harness/descriptions.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  render rich and poor tool descriptions from one fact sheet, and check them
 # updated:  2026-11-23
 

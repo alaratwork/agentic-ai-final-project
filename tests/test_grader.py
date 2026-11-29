@@ -1,7 +1,6 @@
 # file:     tests/test_grader.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  the grader reads the FINAL line the way a careful human would
 # updated:  2026-11-22
 

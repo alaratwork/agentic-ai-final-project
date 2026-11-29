@@ -2,7 +2,6 @@
 file:     docs/capability_design.md
 project:  judging a tool by its cover (group 9, tokens)
 course:   agentic ai
-author:   alara hakki
 purpose:  design of the five capabilities and the 40-task set
 updated:  2026-11-20
 -->

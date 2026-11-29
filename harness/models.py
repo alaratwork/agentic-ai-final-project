@@ -1,7 +1,6 @@
 # file:     harness/models.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  build a langchain chat model by short name (ollama or openrouter), with fixed settings
 # updated:  2026-11-29
 

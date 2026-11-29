@@ -1,7 +1,6 @@
 # file:     scripts/check_descriptions.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  print all rich and poor descriptions and fail if any breaks the equivalence rules
 # updated:  2026-11-23
 

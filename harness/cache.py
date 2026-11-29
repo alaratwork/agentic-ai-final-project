@@ -1,7 +1,6 @@
 # file:     harness/cache.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  response cache - the same request to the same model returns the saved reply
 # updated:  2026-11-29
 

@@ -1,7 +1,6 @@
 # file:     harness/capabilities/ferry.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  ferry capability - first sailing of the day on a directional route
 # updated:  2026-11-22
 

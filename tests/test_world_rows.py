@@ -1,7 +1,6 @@
 # file:     tests/test_world_rows.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  every world row (not just task rows) perturbs silently, plausibly and case-blind
 # updated:  2026-11-22
 

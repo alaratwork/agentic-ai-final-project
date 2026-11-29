@@ -1,7 +1,6 @@
 # file:     tests/test_openrouter.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  openrouter requests carry the pinned provider and fixed settings; replies are logged fully
 # updated:  2026-11-29
 

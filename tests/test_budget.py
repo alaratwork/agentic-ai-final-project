@@ -1,7 +1,6 @@
 # file:     tests/test_budget.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  provider cost is read per reply and the guard stops a run at its limit
 # updated:  2026-11-29
 

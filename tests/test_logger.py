@@ -1,7 +1,6 @@
 # file:     tests/test_logger.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  episode records carry every required field, and failures are kept
 # updated:  2026-11-22
 

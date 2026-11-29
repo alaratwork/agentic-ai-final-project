@@ -2,7 +2,6 @@
 file:     README.md
 project:  judging a tool by its cover (group 9, tokens)
 course:   agentic ai
-author:   archit gupta
 purpose:  setup, how to run each condition, the pilot and the metrics, repo layout, models and settings
 updated:  2026-11-29
 -->

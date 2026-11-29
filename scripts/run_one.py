@@ -1,7 +1,6 @@
 # file:     scripts/run_one.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  run one episode (task x cell x tool order x rep) on one model and show it (debug tool)
 # updated:  2026-11-29
 

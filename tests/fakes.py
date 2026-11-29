@@ -1,7 +1,6 @@
 # file:     tests/fakes.py
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  scripted fake chat models that stand in for the llm in tests
 # updated:  2026-11-29
 

@@ -1,7 +1,6 @@
 # file:     requirements.txt
 # project:  judging a tool by its cover (group 9, tokens)
 # course:   agentic ai
-# author:   archit gupta
 # purpose:  pinned dependencies for the harness (python 3.12)
 # updated:  2026-11-29
 
