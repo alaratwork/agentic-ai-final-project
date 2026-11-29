@@ -1,0 +1,136 @@
+# file:     harness/cache.py
+# project:  judging a tool by its cover (group 9, tokens)
+# course:   agentic ai
+# author:   archit gupta
+# purpose:  response cache - the same request to the same model returns the saved reply
+# updated:  2026-11-29
+
+# fp2 4.3: "every model response is cached under a key of model, provider,
+# message-history hash, and seed". so a crashed batch resumes without paying
+# twice, and grading or metric fixes rerun without new api calls. ollama reruns
+# are not bit-reproducible, so exact replays come only from here.
+#
+# the key also holds the settings and the bound tools (names, descriptions,
+# schemas): the description is the manipulated variable, so two cells that
+# send the same messages with different descriptions must not share a reply.
+# one json file per reply under cache/<model>/ (git-ignored).
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import threading
+from pathlib import Path
+from typing import Any
+
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage, BaseMessage, message_to_dict, messages_from_dict
+from langchain_core.outputs import ChatGeneration, ChatResult
+from langchain_core.utils.function_calling import convert_to_openai_tool
+from pydantic import ConfigDict, Field
+
+from harness.budget import message_cost
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+CACHE_DIR = REPO_ROOT / "cache"
+
+
+def message_key(message: BaseMessage) -> dict:
+    # seen - what the model is shown: role, text, tool calls, tool results;
+    # not ids of runs, timestamps or provider metadata
+    calls = getattr(message, "tool_calls", None) or []
+    return {"type": message.type, "content": message.content,
+            "tool_calls": [{"name": c["name"], "args": c["args"], "id": c.get("id")} for c in calls],
+            "tool_call_id": getattr(message, "tool_call_id", None),
+            "status": getattr(message, "status", None)}
+
+
+def cache_key(base: dict, tools: list[dict], messages: list[BaseMessage]) -> str:
+    payload = {"base": base, "tools": tools, "messages": [message_key(m) for m in messages]}
+    text = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+class ResponseCache:
+    """saved replies on disk, one json file per key."""
+
+    def __init__(self, root: Path = CACHE_DIR):
+        self.root = Path(root)
+
+    def path(self, model: str, key: str) -> Path:
+        return self.root / model.replace("/", "_") / key[:2] / f"{key}.json"
+
+    def get(self, model: str, key: str) -> AIMessage | None:
+        path = self.path(model, key)
+        if not path.exists():
+            return None
+        return messages_from_dict([json.loads(path.read_text(encoding="utf-8"))["message"]])[0]
+
+    def put(self, model: str, key: str, message: AIMessage) -> None:
+        path = self.path(model, key)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # atomic - write a temp file, then rename, so a crash or a parallel
+        # worker never leaves half a file behind
+        tmp = path.with_suffix(f".{os.getpid()}-{threading.get_ident()}.tmp")
+        tmp.write_text(json.dumps({"message": message_to_dict(message)}, ensure_ascii=False),
+                       encoding="utf-8")
+        os.replace(tmp, path)
+
+
+class CachedChatModel(BaseChatModel):
+    """wraps a chat model; answers from the cache when it can, else asks and saves.
+    one instance per episode, so its stats are that episode's."""
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    inner: Any                                  # the real chat model
+    store: Any                                  # a ResponseCache
+    key_base: dict                              # model, provider, settings, seed
+    bound_model: Any = None                     # inner with the tools bound
+    tool_specs: list = Field(default_factory=list)
+    stats: dict = Field(default_factory=lambda: {"hits": 0, "misses": 0, "new_cost": 0.0,
+                                                 "unknown_cost": 0})
+
+    @property
+    def _llm_type(self) -> str:
+        return "cached"
+
+    def bind_tools(self, tools, **kwargs):
+        # bind - same tools for the real model and for the key; stats stay shared
+        return self.model_copy(update={"bound_model": self.inner.bind_tools(tools, **kwargs),
+                                       "tool_specs": [convert_to_openai_tool(t) for t in tools]})
+
+    def _key(self, messages: list[BaseMessage]) -> str:
+        return cache_key(self.key_base, self.tool_specs, messages)
+
+    def _saved(self, key: str) -> AIMessage | None:
+        reply = self.store.get(self.key_base["model"], key)
+        if reply is not None:
+            self.stats["hits"] += 1
+        return reply
+
+    def _save(self, key: str, reply: AIMessage) -> None:
+        # new - count it and its provider cost, then keep it for next time
+        self.stats["misses"] += 1
+        cost = message_cost(reply, self.key_base["provider"])
+        if cost is None:
+            self.stats["unknown_cost"] += 1
+        else:
+            self.stats["new_cost"] += cost
+        self.store.put(self.key_base["model"], key, reply)
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        key = self._key(messages)
+        reply = self._saved(key)
+        if reply is None:
+            reply = (self.bound_model or self.inner).invoke(messages)
+            self._save(key, reply)
+        return ChatResult(generations=[ChatGeneration(message=reply)])
+
+    async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+        key = self._key(messages)
+        reply = self._saved(key)
+        if reply is None:
+            reply = await (self.bound_model or self.inner).ainvoke(messages)
+            self._save(key, reply)
+        return ChatResult(generations=[ChatGeneration(message=reply)])

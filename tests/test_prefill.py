@@ -12,10 +12,7 @@ from __future__ import annotations
 
 import json
 
-from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
-from langchain_core.outputs import ChatGeneration, ChatResult
-from pydantic import Field
 
 from harness.capabilities import CAPABILITIES
 from harness.capabilities.base import EXPLICIT_ERROR
@@ -23,41 +20,10 @@ from harness.descriptions import render
 from harness.episodes import load_tasks, spec_for
 from harness.prefill import PREFILL_ID, prefill_call, prefill_messages
 from harness.runner import connections_for, run_spec
+from tests.fakes import BrokenModel, ScriptedModel
 
 TASKS = load_tasks()
 ARGS = TASKS["fc-01"]["args"]
-
-
-class ScriptedModel(BaseChatModel):
-    """fake model: makes the scripted tool calls in turn, then answers; records what it saw"""
-    calls: list = Field(default_factory=list)   # [(tool name, args), ...]
-    answer: str = "FINAL: 1"
-    seen: list = Field(default_factory=list)    # messages at each model call
-    bound: list = Field(default_factory=list)   # (name, description) of bound tools
-
-    @property
-    def _llm_type(self) -> str:
-        return "scripted"
-
-    def bind_tools(self, tools, **kwargs):
-        self.bound[:] = [(t.name, t.description) for t in tools]
-        return self
-
-    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
-        turn = len(self.seen)
-        self.seen.append(list(messages))
-        if turn < len(self.calls):
-            name, args = self.calls[turn]
-            msg = AIMessage(content="", tool_calls=[
-                {"name": name, "args": args, "id": f"c{turn}", "type": "tool_call"}])
-        else:
-            msg = AIMessage(content=f"done\n{self.answer}")
-        return ChatResult(generations=[ChatGeneration(message=msg)])
-
-
-class BrokenModel(ScriptedModel):
-    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
-        raise ConnectionError("provider unreachable")
 
 
 def _expected(task_id: str) -> str:

@@ -40,7 +40,8 @@ STUDIES = ("A", "B")
 TOOL_ORDERS = ("ab", "ba")
 EXPOSURES = ("task_pairs", "all")
 CONDITION_KEYS = {"study", "styles", "flawed", "note", "prefilled"}
-CONFIG_KEYS = {"name", "models", "tasks", "cells", "tool_orders", "reps", "tool_exposure"}
+CONFIG_KEYS = {"name", "models", "tasks", "cells", "tool_orders", "reps", "tool_exposure", "budget_usd"}
+OPTIONAL_KEYS = {"tool_exposure", "budget_usd"}
 SEED_RANGE = 2**31  # ollama and openrouter take a 32-bit seed
 
 
@@ -183,7 +184,7 @@ def validate_config(config: dict, cells: list[Cell] | None = None,
     unknown = set(config) - CONFIG_KEYS
     if unknown:
         raise ValueError(f"unknown config key(s) {sorted(unknown)}; allowed: {sorted(CONFIG_KEYS)}")
-    missing = CONFIG_KEYS - {"tool_exposure"} - set(config)
+    missing = CONFIG_KEYS - OPTIONAL_KEYS - set(config)
     if missing:
         raise ValueError(f"config is missing {sorted(missing)}")
     if not isinstance(config["name"], str) or not config["name"]:
@@ -199,6 +200,14 @@ def validate_config(config: dict, cells: list[Cell] | None = None,
         raise ValueError("reps must be a whole number of at least 1")
     if config.get("tool_exposure", "task_pairs") not in EXPOSURES:
         raise ValueError(f"tool_exposure must be one of {EXPOSURES}")
+    # budget - total usd limit for the run; required as soon as a model costs money
+    budget = config.get("budget_usd")
+    if budget is not None and (isinstance(budget, bool) or not isinstance(budget, (int, float))
+                               or budget < 0):
+        raise ValueError("budget_usd must be a number of at least 0")
+    paid = [m for m in _pick(config["models"], MODELS, "models") if MODELS[m]["backend"] != "ollama"]
+    if paid and budget is None:
+        raise ValueError(f"budget_usd is required when the config has paid models {paid}")
 
 
 def expand_episodes(config: dict, conditions: dict | None = None,
