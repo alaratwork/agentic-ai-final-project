@@ -3,7 +3,7 @@
 # course:   agentic ai
 # author:   archit gupta
 # purpose:  one jsonl record per episode, failures included
-# updated:  2026-11-23
+# updated:  2026-11-29
 
 from __future__ import annotations
 
@@ -38,9 +38,12 @@ def build_record(spec: dict, info: dict, result: dict | None, grade: dict | None
     tool_log = result["tool_log"] if result else []
     grade = grade or {}
     return {
-        "episode_id": make_episode_id(spec),
+        # id - generated specs carry their own (phase 7); hand-built ones are hashed
+        "episode_id": spec.get("episode_id") or make_episode_id(spec),
         "task_id": spec["task_id"],
         "condition": spec["condition"],
+        "cell": spec.get("cell"),
+        "study": spec.get("study"),
         "episode_type": spec["episode_type"],
         "tool_order": spec["tool_order"],
         "rep": spec["rep"],
@@ -52,6 +55,11 @@ def build_record(spec: dict, info: dict, result: dict | None, grade: dict | None
         # styles - which tool showed the rich or poor description (the manipulated variable)
         "styles": spec.get("styles"),
         "fault": spec["fault"],
+        # prompt - the system prompt as sent, so the study b note is auditable
+        "note": spec.get("note"),
+        "system_prompt": spec.get("system_prompt"),
+        # prefill - the harness-made first call of a prefilled episode (not an agent action)
+        "prefill": result.get("prefill") if result else None,
         "tool_calls": tool_log,
         "first_tool": tool_log[0]["tool"] if tool_log else None,
         "final_text": result["final_text"] if result else "",

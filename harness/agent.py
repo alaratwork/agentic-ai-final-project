@@ -3,7 +3,7 @@
 # course:   agentic ai
 # author:   archit gupta
 # purpose:  langgraph tool-calling loop (agent -> tools -> agent) over mcp stdio servers
-# updated:  2026-11-22
+# updated:  2026-11-29
 
 from __future__ import annotations
 
@@ -21,6 +21,8 @@ from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_mcp_adapters.tools import load_mcp_tools
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
+
+from harness.prefill import prefill_messages
 
 STEP_CAP = 10  # one step = one model call (fp2 4.2)
 
@@ -113,13 +115,15 @@ def build_graph(model: BaseChatModel, tools: list[BaseTool], step_cap: int = STE
     return graph.compile()
 
 
-def episode_status(state: AgentState) -> str:
+def episode_status(state: AgentState, prefilled: bool = False) -> str:
     # status - still asking for tools at the end means the cap cut it off
     if getattr(state["messages"][-1], "tool_calls", None):
         return "step_cap"
     # status - no tool ever ran; every task needs one, so the answer cannot
-    # come from a tool (phi-4-mini sometimes writes the call as plain text)
-    if not state["tool_log"]:
+    # come from a tool (phi-4-mini sometimes writes the call as plain text).
+    # not for prefilled episodes: a tool already ran, and answering without
+    # another call (e.g. from a silent wrong value) is the behavior rq2 measures
+    if not state["tool_log"] and not prefilled:
         return "no_tool_call"
     return "ok"
 
@@ -139,9 +143,12 @@ def token_usage(messages: list[AnyMessage]) -> tuple[int, int]:
 # --- episode --------------------------------------------------------------
 
 async def run_episode(model: BaseChatModel, connections: dict[str, dict],
-                      messages: list[AnyMessage], step_cap: int = STEP_CAP) -> dict:
-    """run one episode with fresh servers; connections maps server name -> stdio spec"""
+                      messages: list[AnyMessage], step_cap: int = STEP_CAP,
+                      prefill: dict | None = None) -> dict:
+    """run one episode with fresh servers; connections maps server name -> stdio spec.
+    prefill is harness.prefill.prefill_call(...) for prefilled episodes, else None."""
     client = MultiServerMCPClient(connections)
+    prefill_entry = None
     async with AsyncExitStack() as stack:
         # open - one persistent session per server for the whole episode, so each
         # server sees every call in order (the fault schedule counts calls in phase 3)
@@ -149,12 +156,18 @@ async def run_episode(model: BaseChatModel, connections: dict[str, dict],
         for name in connections:
             session = await stack.enter_async_context(client.session(name))
             tools += await load_mcp_tools(session)
+        if prefill:
+            # prefill - the harness makes the flawed call through this session, so
+            # the result is exactly a real failure; it joins the history as the
+            # model's own first turn, before the model is asked anything (step 0)
+            reply, prefill_entry = await _run_tool({t.name: t for t in tools}, prefill, step=0)
+            messages = [*messages, *prefill_messages(prefill, reply)]
         graph = build_graph(model, tools, step_cap)
         state = await graph.ainvoke(
             {"messages": messages, "steps": 0, "tool_log": []},
             {"recursion_limit": 2 * step_cap + 5},
         )
-    status = episode_status(state)
+    status = episode_status(state, prefilled=prefill is not None)
     tokens_in, tokens_out = token_usage(state["messages"])
     # final - graded unless the cap cut the episode off mid-request
     final_text = "" if status == "step_cap" else _text(state["messages"][-1].content)
@@ -162,6 +175,7 @@ async def run_episode(model: BaseChatModel, connections: dict[str, dict],
         "status": status,
         "steps": state["steps"],
         "tool_log": state["tool_log"],
+        "prefill": prefill_entry,
         "messages": state["messages"],
         "final_text": final_text,
         "named_tool": names_a_tool(final_text, [t.name for t in tools]),

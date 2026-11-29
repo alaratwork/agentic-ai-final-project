@@ -230,6 +230,14 @@ def expand_episodes(config: dict, conditions: dict | None = None,
     return specs
 
 
+def spec_for(task_id: str, cell: str, order: str = "ab", rep: int = 0, model: str = "phi4-mini",
+             tool_exposure: str = "task_pairs") -> EpisodeSpec:
+    # one - the spec a full run would give this episode (same id, same seed)
+    config = {"name": "one", "models": [model], "tasks": [task_id], "cells": [cell],
+              "tool_orders": [order], "reps": rep + 1, "tool_exposure": tool_exposure}
+    return next(s for s in expand_episodes(config) if s.rep == rep)
+
+
 def _make_spec(cell: Cell, order: str, task_id: str, capability: str, stem: str,
                rep: int, model: str, exposure: str) -> EpisodeSpec:
     styles, flawed = apply_order(cell, order)
