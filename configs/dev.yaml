@@ -1,0 +1,16 @@
+# file:     configs/dev.yaml
+# project:  judging a tool by its cover (group 9, tokens)
+# course:   agentic ai
+# author:   archit gupta
+# purpose:  small debug run - two tasks, every cell, both orders, phi-4-mini
+# updated:  2026-11-29
+
+# 20 cells x 2 tool orders x 2 tasks x 1 rep x 1 model = 80 episodes
+
+name: dev
+models: [phi4-mini]
+tasks: [fc-01, fx-01]   # task ids from data/tasks/tasks.yaml, or: all
+cells: all              # cell names such as C0, C3-silent, C4-explicit-prefilled, or: all
+tool_orders: [ab, ba]   # ab: the condition as written; ba: tools a and b swap roles
+reps: 1                 # repetitions; each rep gets a new seed
+tool_exposure: task_pairs  # task_pairs: only the task's two tools; all: all ten
