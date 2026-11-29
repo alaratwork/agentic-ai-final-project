@@ -36,6 +36,12 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 CACHE_DIR = REPO_ROOT / "cache"
 
 
+def provider_error(reply: AIMessage) -> bool:
+    # broken - the provider ended this reply with an error; it is never saved, and an
+    # old saved copy is never reused, so a retry asks the provider again
+    return (reply.response_metadata or {}).get("finish_reason") == "error"
+
+
 def message_key(message: BaseMessage) -> dict:
     # seen - what the model is shown: role, text, tool calls, tool results;
     # not ids of runs, timestamps or provider metadata
@@ -105,19 +111,21 @@ class CachedChatModel(BaseChatModel):
 
     def _saved(self, key: str) -> AIMessage | None:
         reply = self.store.get(self.key_base["model"], key)
-        if reply is not None:
-            self.stats["hits"] += 1
+        if reply is None or provider_error(reply):
+            return None
+        self.stats["hits"] += 1
         return reply
 
     def _save(self, key: str, reply: AIMessage) -> None:
-        # new - count it and its provider cost, then keep it for next time
+        # new - count it and its provider cost, then keep it for next time (unless broken)
         self.stats["misses"] += 1
         cost = message_cost(reply, self.key_base["provider"])
         if cost is None:
             self.stats["unknown_cost"] += 1
         else:
             self.stats["new_cost"] += cost
-        self.store.put(self.key_base["model"], key, reply)
+        if not provider_error(reply):
+            self.store.put(self.key_base["model"], key, reply)
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
         key = self._key(messages)

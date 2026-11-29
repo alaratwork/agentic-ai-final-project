@@ -1,0 +1,23 @@
+# file:     configs/pilot.yaml
+# project:  judging a tool by its cover (group 9, tokens)
+# course:   agentic ai
+# author:   archit gupta
+# purpose:  fp3 pilot - 10 tasks, every cell, both orders, 1 rep, all four models
+# updated:  2026-11-29
+
+# 10 tasks x 20 cells x 2 tool orders x 1 rep = 400 episodes per model, 1,600 in all.
+# tasks: numbers 02 and 06 of each capability, which covers both graded fields
+# where a capability has two (forecast high_c/high_f, ferry departs/arrives,
+# staff department/office). fp3 asks for at least 10 tasks per condition.
+# run the local model and the paid ones separately into the same folder:
+#   python scripts/run_experiment.py --config configs/pilot.yaml --models phi4-mini
+#   python scripts/run_experiment.py --config configs/pilot.yaml --models deepseek-v4-flash,qwen3.8-27b,gpt-oss-20b --workers 8
+
+name: pilot
+models: [phi4-mini, deepseek-v4-flash, qwen3.8-27b, gpt-oss-20b]
+tasks: [fc-02, fc-06, fx-02, fx-06, st-02, st-06, fe-02, fe-06, sf-02, sf-06]
+cells: all
+tool_orders: [ab, ba]
+reps: 1
+tool_exposure: task_pairs
+budget_usd: 10.0   # total for the run; the budget guard stops it here

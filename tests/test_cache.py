@@ -106,6 +106,23 @@ def test_new_spend_is_counted_and_cache_hits_are_free(tmp_path):
     assert first.stats["new_cost"] == 0.0015 and again.stats["new_cost"] == 0.0
 
 
+def test_a_reply_the_provider_broke_off_is_never_saved_or_reused(tmp_path):
+    store = ResponseCache(tmp_path)
+    broken = CachedChatModel(inner=ScriptedModel(response_metadata={"finish_reason": "error"}),
+                             store=store, key_base=BASE)
+    broken.invoke([HumanMessage("q")])
+    assert broken.stats["misses"] == 1 and list(tmp_path.rglob("*.json")) == []    # not saved
+    # an old broken copy already on disk (saved before this rule) is not reused;
+    # the provider is asked again and the good reply takes its place
+    key = cache_key(BASE, [], [HumanMessage("q")])
+    store.put("phi4-mini", key, AIMessage(content="FINAL: 19", response_metadata={"finish_reason": "error"}))
+    good = ScriptedModel(response_metadata={"finish_reason": "stop"})
+    again = CachedChatModel(inner=good, store=store, key_base=BASE)
+    again.invoke([HumanMessage("q")])
+    assert len(good.seen) == 1 and (again.stats["hits"], again.stats["misses"]) == (0, 1)
+    assert store.get("phi4-mini", key).response_metadata["finish_reason"] == "stop"
+
+
 def test_whole_episode_replays_from_the_cache_with_no_model_calls(tmp_path):
     store = ResponseCache(tmp_path)
     spec = spec_for("fc-01", "C3-explicit", "ab")

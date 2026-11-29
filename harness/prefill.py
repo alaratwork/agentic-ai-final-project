@@ -36,3 +36,10 @@ def prefill_messages(call: dict, result: ToolMessage) -> list:
     # turn - an assistant message holding only the tool call, then its result
     request = AIMessage(content="", tool_calls=[{**call, "type": "tool_call"}])
     return [request, result]
+
+
+def is_prefill_message(message) -> bool:
+    # spot - the harness-made assistant turn, so it is never counted as a model
+    # reply (it has no tokens, no cost and no provider)
+    calls = getattr(message, "tool_calls", None) or []
+    return any(c.get("id") == PREFILL_ID for c in calls)

@@ -1,0 +1,5 @@
+audit of results/pilot/audit/audit_sample.csv
+labeled rows: 20 of 20
+agreement: 20/20 (100.0%)
+cohen's kappa: 1.000
+disagreements: 0

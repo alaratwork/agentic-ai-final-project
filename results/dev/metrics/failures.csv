@@ -1,0 +1,9 @@
+model,category,count,n,share
+phi4-mini,worse_tool_first,19,80,0.2375
+phi4-mini,no_switch_after_error,16,80,0.2000
+phi4-mini,accepted_silent_error,15,80,0.1875
+phi4-mini,invalid_arguments,0,80,0.0000
+phi4-mini,wrong_final_answer,43,80,0.5375
+phi4-mini,no_tool_call,12,80,0.1500
+phi4-mini,step_cap,0,80,0.0000
+phi4-mini,timeout,0,80,0.0000

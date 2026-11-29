@@ -9,18 +9,21 @@
 #   python scripts/run_experiment.py --config configs/dev.yaml
 #   python scripts/run_experiment.py --config configs/pilot.yaml --workers 8
 #   python scripts/run_experiment.py --config configs/pilot.yaml --retry-errors
+#   python scripts/run_experiment.py --config configs/pilot.yaml --models phi4-mini
 #
 # each episode gets fresh servers and fresh agent state (run_spec). records go
 # to results/<run>/<model>/episodes.jsonl the moment an episode ends, so an
 # interrupted run loses nothing: rerunning the same command skips every
 # episode already logged. model replies come from cache/ when they can.
+# every invocation that runs episodes for a model appends one line to that
+# model's manifest.jsonl (config, code version, data and package versions), so
+# running other models into the same run folder later never overwrites it.
 
 from __future__ import annotations
 
 import argparse
 import hashlib
 import itertools
-import json
 import platform
 import subprocess
 import sys
@@ -39,6 +42,7 @@ from harness.budget import BudgetGuard  # noqa: E402
 from harness.cache import CACHE_DIR, ResponseCache  # noqa: E402
 from harness.episodes import CONDITIONS_PATH, TASKS_PATH, expand_episodes, load_config  # noqa: E402
 from harness.logger import read_records, write_record  # noqa: E402
+from harness.models import MODELS  # noqa: E402
 from harness.runner import run_spec  # noqa: E402
 
 RESULTS_DIR = REPO_ROOT / "results"
@@ -56,6 +60,15 @@ def episodes_path(results: Path, run: str, model: str) -> Path:
 def latest(records: list[dict]) -> dict[str, dict]:
     # last - a retried episode has several records; the last one counts
     return {r["episode_id"]: r for r in records}
+
+
+def retryable(record: dict) -> bool:
+    # retry - an error, or a timeout before the model replied at all (a stuck
+    # request). runs since 2026-11-29 log those as errors; older records kept
+    # status "timeout", so they are recognized by having no model reply
+    if record["status"] == "error":
+        return True
+    return record["status"] == "timeout" and record.get("cache_hits", 0) + record.get("cache_misses", 0) == 0
 
 
 def files_hash(paths: list[Path]) -> str:
@@ -80,11 +93,21 @@ def _version(package: str) -> str | None:
         return None
 
 
-def manifest(config: dict, config_path: Path | None) -> dict:
+def repo_relative(path: Path | None) -> str | None:
+    # path - relative to the repo (configs/pilot.yaml), so no local folder name is
+    # logged; a file outside the repo is logged by its name only
+    if path is None:
+        return None
+    path = Path(path).resolve()
+    return path.relative_to(REPO_ROOT).as_posix() if path.is_relative_to(REPO_ROOT) else path.name
+
+
+def manifest(config: dict, config_path: Path | None, model: str) -> dict:
     # manifest - exactly what was run: config, code version, data and package versions
     return {
         "run": config["name"],
-        "config_path": str(config_path) if config_path else None,
+        "model": model,
+        "config_path": repo_relative(config_path),
         "config": config,
         "started_at": datetime.now(timezone.utc).isoformat(),
         "git_commit": _git("rev-parse", "HEAD") or None,
@@ -105,23 +128,32 @@ def manifest(config: dict, config_path: Path | None) -> dict:
 
 def run_config(config: dict, config_path: Path | None = None, results: Path = RESULTS_DIR,
                cache: Path = CACHE_DIR, workers: int = 1, retry_errors: bool = False,
-               model_factory=None, log=print) -> dict:
+               rerun=(), model_factory=None, log=print) -> dict:
     """run every episode of the config that is not logged yet; returns a summary.
+    rerun: episode ids to run again whatever their last record says (e.g. after an audit).
     model_factory(spec) -> (model, info) is for tests; by default run_spec builds the model."""
     specs = expand_episodes(config)
+    rerun = set(rerun)
+    unknown = rerun - {s.episode_id for s in specs}
+    if unknown:
+        raise ValueError(f"--rerun ids not among this config's episodes: {sorted(unknown)}")
     run_dir = Path(results) / config["name"]
     run_dir.mkdir(parents=True, exist_ok=True)
-    (run_dir / "manifest.json").write_text(json.dumps(manifest(config, config_path), indent=2) + "\n")
 
     # resume - what each model's file already holds
     models = list(dict.fromkeys(s.model for s in specs))
     paths = {m: episodes_path(results, config["name"], m) for m in models}
     logged = {m: read_records(p) if p.exists() else [] for m, p in paths.items()}
     done = {m: latest(records) for m, records in logged.items()}
-    todo = [s for s in specs if s.episode_id not in done[s.model]
-            or (retry_errors and done[s.model][s.episode_id]["status"] == "error")]
-    guard = BudgetGuard.from_records(config.get("budget_usd"),
-                                     [r for records in logged.values() for r in records])
+    todo = [s for s in specs if s.episode_id not in done[s.model] or s.episode_id in rerun
+            or (retry_errors and retryable(done[s.model][s.episode_id]))]
+    # manifest - one line per invocation, only for the models that run episodes now
+    for model in dict.fromkeys(s.model for s in todo):
+        write_record(paths[model].parent / "manifest.jsonl", manifest(config, config_path, model))
+    # budget - every model's spend in this run folder counts, also models not
+    # selected this time (--models), since they share the run's budget
+    spent = [r for path in sorted(run_dir.glob("*/episodes.jsonl")) for r in read_records(path)]
+    guard = BudgetGuard.from_records(config.get("budget_usd"), spent)
     store = ResponseCache(cache)
     locks = {m: threading.Lock() for m in models}
     counter = itertools.count(1)
@@ -210,14 +242,27 @@ def print_summary(summary: dict, paths: dict, log) -> None:
         log(f"STOPPED: {summary['stopped']}")
 
 
+def select_models(config: dict, chosen: str) -> dict:
+    # subset - same run folder, same episode ids; the rest can run later
+    listed = list(MODELS) if config["models"] == "all" else config["models"]
+    picked = [m.strip() for m in chosen.split(",") if m.strip()]
+    extra = [m for m in picked if m not in listed]
+    if extra or not picked:
+        raise ValueError(f"--models {extra or chosen!r} not in the config's models {listed}")
+    return {**config, "models": picked}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="run every episode of a config")
     parser.add_argument("--config", type=Path, required=True, help="e.g. configs/dev.yaml")
     parser.add_argument("--workers", type=int, default=1, help="episodes run in parallel (default 1)")
     parser.add_argument("--retry-errors", action="store_true",
-                        help="rerun episodes whose last record has status error")
+                        help="rerun episodes whose last record is an error (or a timeout with no model reply)")
     parser.add_argument("--results", type=Path, default=RESULTS_DIR, help="results folder")
     parser.add_argument("--cache", type=Path, default=CACHE_DIR, help="response cache folder")
+    parser.add_argument("--models", help="comma-separated subset of the config's models to run now")
+    parser.add_argument("--rerun", help="comma-separated episode ids to run again, whatever their last "
+                                        "record says (e.g. a provider failure logged as ok)")
     args = parser.parse_args()
     # flush - show progress as it happens, also when output goes to a file
     sys.stdout.reconfigure(line_buffering=True)
@@ -225,9 +270,15 @@ def main() -> None:
         parser.error("--workers must be at least 1")
     try:
         config = load_config(args.config)
+        if args.models:
+            config = select_models(config, args.models)
     except (ValueError, FileNotFoundError) as exc:
         sys.exit(f"bad config: {exc}")
-    run_config(config, args.config, args.results, args.cache, args.workers, args.retry_errors)
+    rerun = {i.strip() for i in (args.rerun or "").split(",") if i.strip()}
+    try:
+        run_config(config, args.config, args.results, args.cache, args.workers, args.retry_errors, rerun)
+    except ValueError as exc:
+        sys.exit(str(exc))
 
 
 if __name__ == "__main__":

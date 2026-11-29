@@ -179,7 +179,7 @@ def _pick(value, known, what: str) -> list:
 
 
 def validate_config(config: dict, cells: list[Cell] | None = None,
-                    tasks: dict | None = None) -> None:
+                    tasks: dict | None = None, require_budget: bool = True) -> None:
     # check - unknown keys and names are errors, so a typo cannot drop episodes
     unknown = set(config) - CONFIG_KEYS
     if unknown:
@@ -206,16 +206,17 @@ def validate_config(config: dict, cells: list[Cell] | None = None,
                                or budget < 0):
         raise ValueError("budget_usd must be a number of at least 0")
     paid = [m for m in _pick(config["models"], MODELS, "models") if MODELS[m]["backend"] != "ollama"]
-    if paid and budget is None:
+    if paid and budget is None and require_budget:
         raise ValueError(f"budget_usd is required when the config has paid models {paid}")
 
 
 def expand_episodes(config: dict, conditions: dict | None = None,
-                    tasks: dict | None = None) -> list[EpisodeSpec]:
-    """cross models x reps x tasks x cells x tool orders into episode specs."""
+                    tasks: dict | None = None, require_budget: bool = True) -> list[EpisodeSpec]:
+    """cross models x reps x tasks x cells x tool orders into episode specs.
+    require_budget=False is for building single specs that are not a paid run."""
     cells = expand_cells(conditions or load_conditions())
     tasks = tasks or load_tasks()
-    validate_config(config, cells, tasks)
+    validate_config(config, cells, tasks, require_budget)
     by_name = {c.name: c for c in cells}
     exposure = config.get("tool_exposure", "task_pairs")
     specs = []
@@ -244,7 +245,7 @@ def spec_for(task_id: str, cell: str, order: str = "ab", rep: int = 0, model: st
     # one - the spec a full run would give this episode (same id, same seed)
     config = {"name": "one", "models": [model], "tasks": [task_id], "cells": [cell],
               "tool_orders": [order], "reps": rep + 1, "tool_exposure": tool_exposure}
-    return next(s for s in expand_episodes(config) if s.rep == rep)
+    return next(s for s in expand_episodes(config, require_budget=False) if s.rep == rep)
 
 
 def _make_spec(cell: Cell, order: str, task_id: str, capability: str, stem: str,

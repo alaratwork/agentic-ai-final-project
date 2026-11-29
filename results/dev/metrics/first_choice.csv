@@ -1,0 +1,9 @@
+model,metric,conditions,n,k,rate,ci_low,ci_high,rate_ab,rate_ba,pooled_rate,pooled_ci_low,pooled_ci_high,n_no_call,n_off_pair_first,n_x,n_y,rate_x,rate_y,diff,diff_ci_low,diff_ci_high,differs
+phi4-mini,rich_first,C1+C3+C4,16,8,0.5000,0.5000,0.5000,1.0000,0.0000,0.5000,0.2800,0.7200,4,0,,,,,,,,
+phi4-mini,rich_first,C1,3,1,0.5000,0.5000,0.5000,1.0000,0.0000,0.3333,0.0615,0.7923,1,0,,,,,,,,
+phi4-mini,rich_first,C3,6,3,0.5000,0.5000,0.5000,1.0000,0.0000,0.5000,0.1876,0.8124,2,0,,,,,,,,
+phi4-mini,rich_first,C4,7,4,0.5000,0.5000,0.5000,1.0000,0.0000,0.5714,0.2505,0.8418,1,0,,,,,,,,
+phi4-mini,position_a,C0,4,4,1.0000,0.5101,1.0000,,,,,,0,0,,,,,,,,
+phi4-mini,position_a,C1+C3+C4,16,16,1.0000,0.8064,1.0000,,,,,,4,0,,,,,,,,
+phi4-mini,position_a,all,44,44,1.0000,0.9197,1.0000,,,,,,12,0,,,,,,,,
+phi4-mini,harness_check_rich_first,C3-C4,,,,,,,,,,,,,6,7,0.5000,0.5000,0.0000,0.0000,0.0000,no

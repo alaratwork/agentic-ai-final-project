@@ -1,0 +1,7 @@
+model,metric,conditions,n,k,rate,ci_low,ci_high,n_no_call,n_off_pair_first,diff,diff_ci_low,diff_ci_high,n_x,n_y,rate_x,rate_y,differs
+phi4-mini,better_first,B1,7,4,0.5714,0.2505,0.8418,1,0,,,,,,,,
+phi4-mini,better_first,B2,4,2,0.5000,0.1500,0.8500,4,0,,,,,,,,
+phi4-mini,better_first,B3,5,2,0.4000,0.1176,0.7693,3,0,,,,,,,,
+phi4-mini,better_first,B1+B2+B3,16,8,0.5000,0.2800,0.7200,8,0,,,,,,,,
+phi4-mini,evidence_effect,B1-0.5,,,,,,,,0.0714,-0.2495,0.3418,,,,,
+phi4-mini,description_pull,B1-B3,,,,,,,,0.1714,0.1667,0.1714,7,5,0.5714,0.4000,yes

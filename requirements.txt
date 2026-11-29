@@ -3,7 +3,7 @@
 # course:   agentic ai
 # author:   archit gupta
 # purpose:  pinned dependencies for the harness (python 3.12)
-# updated:  2026-11-22
+# updated:  2026-11-29
 
 # agent loop and model clients
 langgraph==1.2.24
@@ -20,7 +20,5 @@ python-dotenv==1.2.4
 pyyaml==6.0.4
 jinja2==3.1.6
 
-# tests and metrics
+# tests (the metrics are plain python, no extra packages)
 pytest==9.2.0
-scipy==1.18.1
-pandas==3.1.1

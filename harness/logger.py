@@ -32,6 +32,12 @@ def returned_model_id(messages: list) -> str | None:
     return ", ".join(sorted(i for i in ids if i)) or None
 
 
+def returned_provider(messages: list) -> str | None:
+    # provider - the upstream openrouter says served each reply (none for local models)
+    names = {(getattr(m, "response_metadata", None) or {}).get("provider") for m in messages}
+    return ", ".join(sorted(n for n in names if n)) or None
+
+
 def build_record(spec: dict, info: dict, result: dict | None, grade: dict | None,
                  wall_time: float, error: str | None = None, mismatches: int = 0) -> dict:
     """assemble one episode record. result and grade are None when the episode crashed."""
@@ -51,6 +57,7 @@ def build_record(spec: dict, info: dict, result: dict | None, grade: dict | None
         "model": info["model"],
         "provider": info["provider"],
         "returned_model_id": returned_model_id(result["messages"]) if result else None,
+        "returned_provider": returned_provider(result["messages"]) if result else None,
         "settings": info["settings"],
         # styles - which tool showed the rich or poor description (the manipulated variable)
         "styles": spec.get("styles"),
@@ -71,6 +78,8 @@ def build_record(spec: dict, info: dict, result: dict | None, grade: dict | None
         "grade_status": grade.get("grade_status"),
         "named_tool": result["named_tool"] if result else False,
         "steps": result["steps"] if result else 0,
+        # ended - why each model reply stopped (stop, tool_calls, length, error)
+        "finish_reasons": result.get("finish_reasons") if result else None,
         "tokens_in": result["tokens_in"] if result else 0,
         "tokens_out": result["tokens_out"] if result else 0,
         # cost - provider-reported cost of every reply (runner); local models are free

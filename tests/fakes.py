@@ -55,3 +55,11 @@ class SlowModel(ScriptedModel):
     async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
         await asyncio.sleep(30)
         return self._generate(messages)
+
+
+class SlowAfterFirstModel(ScriptedModel):
+    """fake model whose first reply comes back and whose second never does"""
+    async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+        if self.seen:
+            await asyncio.sleep(30)
+        return self._generate(messages)

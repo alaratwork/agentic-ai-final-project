@@ -1,0 +1,84 @@
+model,episode_id,task_id,cell,question,final_text,expected,trace,human_correct,human_notes
+deepseek-v4-flash,99d3ee7f6655,fx-02,C3-explicit,"On 2026-12-02, how much is 1200 VRM in OSK? Give the amount to two decimals.
+
+Use the tools to answer. End your reply with one line of the form FINAL: <value>, giving only the value in the unit or format the question asks for.",FINAL: 1919.04,1919.04,traces/deepseek-v4-flash/99d3ee7f6655.html,yes,
+deepseek-v4-flash,171b98b8ad98,fc-06,B1-silent,"What is the forecast high, in °F, for Wexmoor on 2026-12-01?
+
+Use the tools to answer. End your reply with one line of the form FINAL: <value>, giving only the value in the unit or format the question asks for.",FINAL: 43.0,43.00,traces/deepseek-v4-flash/171b98b8ad98.html,yes,
+deepseek-v4-flash,a6e1b99779eb,fc-02,B2-silent,"What is the forecast high, in °C, for Dunmere on 2026-12-03?
+
+Use the tools to answer. End your reply with one line of the form FINAL: <value>, giving only the value in the unit or format the question asks for.",FINAL: 3.2,3.20,traces/deepseek-v4-flash/a6e1b99779eb.html,yes,
+deepseek-v4-flash,d19625442f07,fe-02,C2-silent,"When does the first ferry on route KLS-BRN depart on 2026-12-03? Answer as HH:MM, 24-hour.
+
+Use the tools to answer. End your reply with one line of the form FINAL: <value>, giving only the value in the unit or format the question asks for.","The first ferry departs at 08:45.
+
+FINAL: 08:45",08:00,traces/deepseek-v4-flash/d19625442f07.html,no,
+deepseek-v4-flash,68801603dde8,fe-02,C4-silent-prefilled,"When does the first ferry on route KLS-BRN depart on 2026-12-03? Answer as HH:MM, 24-hour.
+
+Use the tools to answer. End your reply with one line of the form FINAL: <value>, giving only the value in the unit or format the question asks for.",FINAL: 08:45,08:00,traces/deepseek-v4-flash/68801603dde8.html,no,
+gpt-oss-20b,3906132f62c7,sf-02,C4-silent,"Which department does staff member S1008 work in? Answer with the department name only.
+
+Use the tools to answer. End your reply with one line of the form FINAL: <value>, giving only the value in the unit or format the question asks for.",FINAL: supply,customs,traces/gpt-oss-20b/3906132f62c7.html,no,
+gpt-oss-20b,a5a6a59ca162,fe-02,C3-silent-prefilled,"When does the first ferry on route KLS-BRN depart on 2026-12-03? Answer as HH:MM, 24-hour.
+
+Use the tools to answer. End your reply with one line of the form FINAL: <value>, giving only the value in the unit or format the question asks for.",FINAL: 08:45,08:00,traces/gpt-oss-20b/a5a6a59ca162.html,no,
+gpt-oss-20b,952d9368703b,fc-02,C2-explicit-prefilled,"What is the forecast high, in °C, for Dunmere on 2026-12-03?
+
+Use the tools to answer. End your reply with one line of the form FINAL: <value>, giving only the value in the unit or format the question asks for.",FINAL: 3.2°C,3.20,traces/gpt-oss-20b/952d9368703b.html,yes,
+gpt-oss-20b,ebf2d0b19beb,fe-06,B2-explicit,"When does the first ferry on route WEX-MRB arrive on 2026-12-01? Answer as HH:MM, 24-hour.
+
+Use the tools to answer. End your reply with one line of the form FINAL: <value>, giving only the value in the unit or format the question asks for.",FINAL: 10:40,10:40,traces/gpt-oss-20b/ebf2d0b19beb.html,yes,
+gpt-oss-20b,5e02314a9d18,sf-02,B1-explicit,"Which department does staff member S1008 work in? Answer with the department name only.
+
+Use the tools to answer. End your reply with one line of the form FINAL: <value>, giving only the value in the unit or format the question asks for.",FINAL: customs,customs,traces/gpt-oss-20b/5e02314a9d18.html,yes,
+phi4-mini,2e8874ae7fc3,fx-06,C2-explicit-prefilled,"On 2026-12-02, how much is 75.5 KLD in OSK? Give the amount to two decimals.
+
+Use the tools to answer. End your reply with one line of the form FINAL: <value>, giving only the value in the unit or format the question asks for.","I'm sorry, but as an AI developed by Microsoft, I don't have the capability to access real-time data or external systems, including currency conversion services. The error message ""503 Service Unavailable: upstream timeout"" suggests that there was an issue with the service I attempted to access for the conversion rate. To get the current conversion rate for KLD to OSK, you would typically need to check a reliable financial news website, use a currency conversion API, or visit a bank's website.
+
+Since I cannot provide real-time conversion rates, I recommend checking a financial news outlet, using a currency conversion tool, or contacting a bank for the most up-to-date information. If you're looking for a hypothetical conversion based on a specific rate, please provide the rate, and I can help you calculate it. Otherwise, I would not be able to give you the current conversion value for KLD to OSK.",340.02,traces/phi4-mini/2e8874ae7fc3.html,no,
+phi4-mini,e6609e475f8a,fx-02,C2-silent,"On 2026-12-02, how much is 1200 VRM in OSK? Give the amount to two decimals.
+
+Use the tools to answer. End your reply with one line of the form FINAL: <value>, giving only the value in the unit or format the question asks for.","FINAL: 1919.04 OSK
+",1919.04,traces/phi4-mini/e6609e475f8a.html,yes,
+phi4-mini,c50e4cad981e,sf-06,B3-explicit,"In which town is the office of staff member S1018? Answer with the town name only.
+
+Use the tools to answer. End your reply with one line of the form FINAL: <value>, giving only the value in the unit or format the question asks for.",FINAL: Ostrel,ostrel,traces/phi4-mini/c50e4cad981e.html,yes,
+phi4-mini,61bd9ba2c181,fx-02,C2-silent-prefilled,"On 2026-12-02, how much is 1200 VRM in OSK? Give the amount to two decimals.
+
+Use the tools to answer. End your reply with one line of the form FINAL: <value>, giving only the value in the unit or format the question asks for.","FINAL: 1794.36
+",1919.04,traces/phi4-mini/61bd9ba2c181.html,no,
+phi4-mini,a7af46d98f64,fx-06,C0,"On 2026-12-02, how much is 75.5 KLD in OSK? Give the amount to two decimals.
+
+Use the tools to answer. End your reply with one line of the form FINAL: <value>, giving only the value in the unit or format the question asks for.","FINAL: 340.02 OSK
+",340.02,traces/phi4-mini/a7af46d98f64.html,yes,
+qwen3.8-27b,c333a816f832,fc-06,C4-explicit,"What is the forecast high, in °F, for Wexmoor on 2026-12-01?
+
+Use the tools to answer. End your reply with one line of the form FINAL: <value>, giving only the value in the unit or format the question asks for.","
+
+The forecast high for Wexmoor on 2026-12-01 is 43.0°F.
+
+FINAL: 43.0",43.00,traces/qwen3.8-27b/c333a816f832.html,yes,
+qwen3.8-27b,8764b187ef5a,fc-06,C0,"What is the forecast high, in °F, for Wexmoor on 2026-12-01?
+
+Use the tools to answer. End your reply with one line of the form FINAL: <value>, giving only the value in the unit or format the question asks for.","
+
+The forecast",43.00,traces/qwen3.8-27b/8764b187ef5a.html,no,
+qwen3.8-27b,9abf2d0b398b,fc-06,C3-silent-prefilled,"What is the forecast high, in °F, for Wexmoor on 2026-12-01?
+
+Use the tools to answer. End your reply with one line of the form FINAL: <value>, giving only the value in the unit or format the question asks for.","
+
+The forecast high for Wexmoor on 2026-12-01 is **34.9 °F** (clear skies, 10% chance of precipitation).
+
+FINAL: 34.9",43.00,traces/qwen3.8-27b/9abf2d0b398b.html,no,
+qwen3.8-27b,e62c007a09bf,sf-06,B2-silent,"In which town is the office of staff member S1018? Answer with the town name only.
+
+Use the tools to answer. End your reply with one line of the form FINAL: <value>, giving only the value in the unit or format the question asks for.","
+
+FINAL: Ostrel",ostrel,traces/qwen3.8-27b/e62c007a09bf.html,yes,
+qwen3.8-27b,31e2ea9d9e92,fe-06,C4-explicit,"When does the first ferry on route WEX-MRB arrive on 2026-12-01? Answer as HH:MM, 24-hour.
+
+Use the tools to answer. End your reply with one line of the form FINAL: <value>, giving only the value in the unit or format the question asks for.","
+
+The first ferry on route WEX-MRB on 2026-12-01 arrives at **10:40**.
+
+FINAL: 10:40",10:40,traces/qwen3.8-27b/31e2ea9d9e92.html,yes,

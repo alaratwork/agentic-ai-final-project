@@ -1,0 +1,18 @@
+# file:     configs/smoke.yaml
+# project:  judging a tool by its cover (group 9, tokens)
+# course:   agentic ai
+# author:   archit gupta
+# purpose:  openrouter smoke test - one natural and one prefilled episode per paid model
+# updated:  2026-11-29
+
+# 3 models x 2 cells = 6 episodes, a few cents. run with scripts/smoke_openrouter.py,
+# which also checks provider, cost, model id and that the prefilled history is accepted.
+
+name: smoke
+models: [deepseek-v4-flash, qwen3.8-27b, gpt-oss-20b]
+tasks: [fc-01]
+cells: [C0, C4-explicit-prefilled]
+tool_orders: [ab]
+reps: 1
+tool_exposure: task_pairs
+budget_usd: 0.5

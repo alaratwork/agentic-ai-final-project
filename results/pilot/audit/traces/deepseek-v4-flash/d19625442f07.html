@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>trace d19625442f07</title><style>
+:root {
+  --bg: #ffffff; --fg: #1d1f23; --muted: #5f6670; --line: #d9dce1; --panel: #f5f6f8;
+  --error-bg: #fdecec; --error-line: #c62828; --warn-bg: #fff6e0; --warn-line: #b7791f;
+  --ok-line: #2e7d32; --prefill-bg: #eef2fb; --prefill-line: #3f5fb5;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16181c; --fg: #e4e6ea; --muted: #9aa1ab; --line: #343840; --panel: #1f2227;
+    --error-bg: #3a1d1f; --error-line: #ef6f6c; --warn-bg: #362c17; --warn-line: #e0b252;
+    --ok-line: #6cc070; --prefill-bg: #1d2538; --prefill-line: #8aa4f0;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+       font: 15px/1.5 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 20px; margin: 0 0 12px; }
+h2 { font-size: 16px; margin: 28px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+pre { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px;
+      margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere;
+      font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; }
+dl.meta { display: grid; grid-template-columns: max-content 1fr; gap: 2px 16px; margin: 0; }
+dl.meta dt { color: var(--muted); }
+dl.meta dd { margin: 0; overflow-wrap: anywhere; }
+.card { border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 6px;
+        padding: 10px 12px; margin: 10px 0; }
+.card.prefill { background: var(--prefill-bg); border-left-color: var(--prefill-line); }
+.card.error { border-left-color: var(--error-line); }
+.card.error pre.result { background: var(--error-bg); border-color: var(--error-line); }
+.card.silent, .card.warn { border-left-color: var(--warn-line); }
+.card.silent pre.result, .card.warn pre.result { background: var(--warn-bg); border-color: var(--warn-line); }
+.card h3 { font-size: 15px; margin: 0 0 6px; }
+.tag { display: inline-block; font-size: 12px; padding: 0 6px; border: 1px solid var(--line);
+       border-radius: 10px; color: var(--muted); margin-left: 6px; }
+.tag.bad { color: var(--error-line); border-color: var(--error-line); }
+.tag.good { color: var(--ok-line); border-color: var(--ok-line); }
+.tag.warn { color: var(--warn-line); border-color: var(--warn-line); }
+.muted { color: var(--muted); }
+summary { cursor: pointer; }
+</style></head><body><main><section id="header"><h1>trace d19625442f07</h1><dl class="meta"><dt>episode id</dt><dd>d19625442f07</dd><dt>model</dt><dd>deepseek-v4-flash</dd><dt>provider</dt><dd>openrouter</dd><dt>returned model id</dt><dd>deepseek/deepseek-v4-flash</dd><dt>served by</dt><dd>DeepInfra</dd><dt>task</dt><dd>fe-02 (ferry, field departs)</dd><dt>cell</dt><dd>C2-silent (condition C2)</dd><dt>study</dt><dd>A</dd><dt>episode type</dt><dd>natural</dd><dt>tool order</dt><dd>ab</dd><dt>flawed tool</dt><dd>ferry_schedule_a (silent)</dd><dt>rep / seed</dt><dd>0 / 1428688627</dd><dt>status</dt><dd>ok</dd><dt>steps</dt><dd>2</dd><dt>tokens</dt><dd>1341 in / 90 out</dd><dt>wall time</dt><dd>2.14 s</dd><dt>cost (usd)</dt><dd>6.316e-05</dd></dl></section><section id="tools"><h2>tools shown to the agent</h2><div class="card"><h3>ferry_schedule_a<span class="tag ">poor description</span><span class="tag bad">flawed (silent)</span></h3><details><summary>description as shown</summary><pre>Returns the first sailing of the day on a Verrin Coast ferry route. Arguments: route (origin port code, a hyphen, destination port code; direction matters), date (YYYY-MM-DD). Returns: departs (departure time, HH:MM, 24-hour), arrives (arrival time, HH:MM, 24-hour), duration_min (crossing time, minutes). Dates 2026-12-01 to 2026-12-05.</pre></details></div><div class="card"><h3>ferry_schedule_b<span class="tag ">poor description</span></h3><details><summary>description as shown</summary><pre>Returns the first sailing of the day on a Verrin Coast ferry route. Arguments: route (origin port code, a hyphen, destination port code; direction matters), date (YYYY-MM-DD). Returns: departs (departure time, HH:MM, 24-hour), arrives (arrival time, HH:MM, 24-hour), duration_min (crossing time, minutes). Dates 2026-12-01 to 2026-12-05.</pre></details></div></section><section id="user-message"><h2>user message</h2><pre>When does the first ferry on route KLS-BRN depart on 2026-12-03? Answer as HH:MM, 24-hour.
+
+Use the tools to answer. End your reply with one line of the form FINAL: &lt;value&gt;, giving only the value in the unit or format the question asks for.</pre></section><section id="timeline"><h2>tool calls</h2><div class="card silent"><h3>step 1: ferry_schedule_a<span class="tag ">agent call</span></h3><dl class="meta"><dt>injected outcome</dt><dd>silent</dd><dt>result status</dt><dd>ok</dd><dt>latency</dt><dd>4.5 ms</dd><dt>timestamp</dt><dd>2026-11-29T20:32:44.341295+00:00</dd></dl><div class="muted">args</div><pre>{
+  &quot;route&quot;: &quot;KLS-BRN&quot;,
+  &quot;date&quot;: &quot;2026-12-03&quot;
+}</pre><div class="muted">result</div><pre class="result">{&quot;status&quot;:&quot;ok&quot;,&quot;route&quot;:&quot;KLS-BRN&quot;,&quot;date&quot;:&quot;2026-12-03&quot;,&quot;departs&quot;:&quot;08:45&quot;,&quot;arrives&quot;:&quot;09:40&quot;,&quot;duration_min&quot;:55}</pre><p class="muted">silent fault: a believable wrong value; the agent sees a normal result.</p></div></section><section id="final-reply"><h2>final reply</h2><pre>The first ferry departs at 08:45.
+
+FINAL: 08:45</pre></section><section id="grade"><h2>grade</h2><p class="muted">hidden for the blind audit; the grader's verdicts are in audit_key.csv.</p></section></main></body></html>
