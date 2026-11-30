@@ -1,11 +1,12 @@
 <!--
 Alara Hakki - agentic ai
 final project: judging a tool by its cover
-DOCS layer - what the project is, how to set it up, run each condition and get the metrics
-Does: gives a new reader the question, the pilot results, setup, the three commands that
-      matter (one episode, an experiment, the metrics) and the condition table
+DOCS layer - what the project is, its layout, how to set it up, run each condition and get the metrics
+Does: gives a new reader the question, the pilot results, the W10b layout and the three
+      rules behind it, setup, the commands that matter (score, test, one episode, an
+      experiment, the grader audit) and the condition table
 Does not: hold the full experiment detail - docs/experiment.md has every run option, metric
-      file, record field and model setting, word for word from the earlier readme
+      file, record field and model setting
 Reasoning: a reader should be able to install, run and read results from this page alone,
       in a few minutes. the depth is one link away instead of in the way.
 -->
@@ -21,6 +22,9 @@ names, descriptions and schemas. This project is an evaluation harness that meas
 2. **Recovery:** after a tool fails, does the agent switch, and does a rich description slow that down?
 3. **Evidence:** does a shown reliability record outweigh the description?
 
+The repository is packaged like the W10b example: the application in `app/` (the agent and
+the simulated tools it uses), and the evaluation suite that tests it in `evals/`.
+
 ## Pilot results
 
 - **Position beats description.** Agents almost always called whichever tool was listed first.
@@ -32,21 +36,57 @@ names, descriptions and schemas. This project is an evaluation harness that meas
   the better tool).
 - **The grader matches a human** on a blind 20-episode audit (20/20, Cohen's kappa 1.00).
 
-## Project structure
+## Layout
 
 ```
-harness/     the agent loop, MCP servers, fault injection, grader, logger and metrics
-scripts/     command-line entry points (run_one, run_experiment, compute_metrics, ...)
-configs/     experiment configs, condition definitions and the Ollama Modelfile
-data/        fictional world data, description fact sheets and the 40 tasks
-results/     dev and pilot runs, plus a small sample of records in results/sample/
-tests/       offline pytest suite
-docs/        experiment reference, design notes and the build log
+app/                        the application: the agent and the simulated tool environment
+├── agent.py                the LangGraph loop: agent node, our own tool node, step cap 10
+├── models.py               the four models (phi-4-mini on Ollama, three on OpenRouter)
+├── servers.py              one FastMCP stdio server per capability, exposing tools a and b
+├── faults.py               the seeded fault injector: clean, explicit 503, silent wrong value
+├── descriptions.py         rich and poor tool descriptions, rendered from one fact sheet
+├── capabilities/           forecast, fx, stock, ferry, staff (base.py: the shared contract)
+└── data/                   world/ (the fictional Verrin Coast), facts/, templates/
+evals/                      the evaluation suite
+├── episodes.py             the conditions and tasks, expanded into seeded episode specs
+├── prompts.py              the user message and the Study B reliability note
+├── prefill.py              the already-failed first call of a prefilled episode
+├── runner.py               run one episode end to end and return its record
+├── grader.py               the FINAL-line check against the clean and the planted answer
+├── logger.py               one JSONL record per episode
+├── cache.py  budget.py     response cache (free, exact replays) and the spend cap
+├── metrics.py              re-grading, rates, Wilson and bootstrap intervals, hypotheses
+└── data/                   conditions.yaml (the 20 cells), tasks.yaml (the 40 tasks)
+tests/                      offline pytest suite; test_layout.py checks the rules below
+configs/                    run configs (dev, smoke, pilot) and the Ollama Modelfile
+run_app.py                  run the agent on one task and print every step
+run_eval.py                 run a config's episodes and save one record each
+judge_eval.py               check the grader against human labels (blind sample, then kappa)
+score_eval.py               re-grade saved records and compute the metrics (no model calls)
+view_trace.py               render one episode as an HTML page
+check_descriptions.py       check that both descriptions state every fact, with no banned word
+smoke_openrouter.py         six cheap paid episodes to run before a paid experiment
+results/<run>/<model>/      episodes.jsonl and manifest.jsonl; results/<run>/metrics/ and audit/
+docs/                       experiment reference, capability design, build log
 ```
 
-## Quickstart
+## Three rules behind this layout
 
-Requires Python 3.12 and [Ollama](https://ollama.com) for the local model.
+1. **The evaluation tests the app's own code.** `evals/runner.py` imports `run_episode` from
+   `app/agent.py` and the tool servers from `app/servers.py`, so there is no second copy of
+   the agent to drift. Nothing in `app/` imports `evals/`.
+2. **Running and scoring are separate.** `run_eval.py` saves one record per episode, with
+   every reply and tool call. `score_eval.py` re-grades each saved reply and computes every
+   metric without calling a model, so a fix to the grader or a metric is rescored in seconds.
+3. **A condition is a setting.** The 20 cells live in `evals/data/conditions.yaml`, and every
+   script takes them by name: `--cell C4-explicit-prefilled`, or `cells: [C1, C4-silent]` in a config.
+
+`tests/test_layout.py` checks all three.
+
+## Running it
+
+Requires Python 3.12, and [Ollama](https://ollama.com) for the local model. Run everything
+from this folder.
 
 ```bash
 git clone https://github.com/alaratwork/agentic-ai-final-project.git
@@ -54,48 +94,54 @@ cd agentic-ai-final-project
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-# local model, with a fixed tool-calling template (the Modelfile explains why)
-ollama pull phi4-mini
-ollama create phi4-mini-tools -f configs/ollama/phi4-mini-tools.Modelfile
-
-# paid models only: add your OpenRouter key (.env is git-ignored)
-cp .env.example .env
-
-pytest -q    # 393 tests, all offline
+ollama pull phi4-mini                                        # local model, with a fixed
+ollama create phi4-mini-tools -f configs/ollama/phi4-mini-tools.Modelfile   # tool template
+cp example.env .env                                          # paid models: add your OpenRouter key
 ```
-
-## Usage
-
-**Run one episode** (prints the prompt, every tool call and the grade):
 
 ```bash
-python scripts/run_one.py --task fc-01                               # condition C0
-python scripts/run_one.py --task fc-01 --cell C4-explicit-prefilled  # any condition
-python scripts/run_one.py --task fx-01 --cell B3-silent --model qwen3.8-27b
+python score_eval.py results/pilot                           # the numbers (no model calls)
+python -m pytest                                             # check the code, all offline
+
+python run_app.py --task fc-01                               # one episode, condition C0
+python run_app.py --task fc-01 --cell C4-explicit-prefilled  # any condition, by name
+python run_app.py --task fx-01 --cell B3-silent --model qwen3.8-27b
+
+python run_eval.py --config configs/dev.yaml                 # 80 episodes on phi-4-mini
+python smoke_openrouter.py                                   # check the paid models first
+python run_eval.py --config configs/pilot.yaml --models deepseek-v4-flash,qwen3.8-27b,gpt-oss-20b --workers 4
+
+python judge_eval.py results/pilot --n 20                    # blind sample to label by hand
+python judge_eval.py results/pilot --score                   # grader vs. human agreement
+python view_trace.py results/pilot/qwen3.8-27b/episodes.jsonl --episode <episode_id>
 ```
 
-**Run an experiment** from a config. A config picks the models, tasks and conditions
-(`cells: [C1, C4-silent]` or `cells: all`):
+`results/pilot/` already holds the 1,600 pilot episodes, so `score_eval.py` works before you
+run anything. It writes CSVs and a `summary.md` to `results/pilot/metrics/` (success, first
+choice, switching, evidence effect, cost, failure categories, hypothesis checks), with 95%
+intervals. `results/sample/` holds a small sample of records.
 
-```bash
-python scripts/run_experiment.py --config configs/dev.yaml      # 80 episodes, local model
-python scripts/run_experiment.py --config configs/pilot.yaml \
-    --models deepseek-v4-flash,qwen3.8-27b,gpt-oss-20b --workers 8
-```
+Records go to `results/<run>/<model>/episodes.jsonl`: one folder per config, and one file per
+model, because every condition shares the same episode ids. Rerunning a command resumes where
+it stopped, model replies are cached, and paid runs stop at the config's `budget_usd`.
 
-Records are written to `results/<run>/<model>/episodes.jsonl`. Rerunning the same command
-resumes where it stopped, model replies are cached, and paid runs stop at the config's
-`budget_usd`.
+## Conditions
 
-**Compute the metrics:**
+| Study | Condition | Descriptions (a / b) | Flawed tool | Reliability note | Prefilled variant |
+|---|---|---|---|---|---|
+| A | C0 | poor / poor | none | no | no |
+| A | C1 | rich / poor | none | no | no |
+| A | C2 | poor / poor | one | no | yes |
+| A | C3 | rich / poor | the poor one | no | yes |
+| A | C4 | rich / poor | the rich one | no | yes |
+| B | B1 | poor / poor | one | yes | no |
+| B | B2 | rich / poor | the poor one | yes | no |
+| B | B3 | rich / poor | the rich one | yes | no |
 
-```bash
-python scripts/compute_metrics.py results/pilot
-```
-
-This writes CSVs and a `summary.md` to `results/pilot/metrics/` (success, first choice,
-switching, evidence effect, cost, failure categories, hypothesis checks), with 95% intervals.
-
+Each flawed condition runs with explicit errors and with silent ones, which gives the 20 cell
+names: `C0`, `C1`, then `C2-explicit`, `C2-silent`, `C2-explicit-prefilled`,
+`C2-silent-prefilled`, the same for C3 and C4, and `B1-explicit`, `B1-silent`, the same for B2
+and B3. Every cell runs in both tool orders (`--order ab` or `ba`).
 
 ## Documentation
 

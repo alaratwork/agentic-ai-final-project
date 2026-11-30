@@ -18,9 +18,9 @@ import json as _json
 
 import pytest
 
-from harness.capabilities import CAPABILITIES
-from harness.capabilities.base import DATA_DIR, Capability, ok
-from harness.grader import extract_final, grade, grade_values, to_answer, to_answers
+from app.capabilities import CAPABILITIES
+from app.capabilities.base import DATA_DIR, Capability, ok
+from evals.grader import extract_final, grade, grade_values, to_answer, to_answers
 # imports end
 
 

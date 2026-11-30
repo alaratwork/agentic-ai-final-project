@@ -2,7 +2,7 @@
 # final project: judging a tool by its cover
 # TEST layer - trace pages show what the agent saw, escaped; the audit sampler and scorer work
 # Does: renders real dev records with view_trace and checks the page content, escaping and
-#       the blind page; runs sample_for_audit on a two-model copy of the dev file (split,
+#       the blind page; runs judge_eval on a two-model copy of the dev file (split,
 #       repeatable, no error rows, blind sheet and key, labels never overwritten); scores
 #       agreement and kappa against a case worked by hand
 # Does not: write into results/ - the dev file is only read - or run any episode; every test
@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import copy
 import csv
-import importlib.util
 import json
 import shutil
 from html import escape
@@ -27,10 +26,10 @@ from pathlib import Path
 
 import pytest
 
-from harness.descriptions import render
-from harness.episodes import load_tasks
-from harness.logger import read_records
-from harness.prompts import load_instruction, user_prompt
+from app.descriptions import render
+from evals.episodes import load_tasks
+from evals.logger import read_records
+from evals.prompts import load_instruction, user_prompt
 # imports end
 
 
@@ -40,16 +39,9 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 DEV = REPO_ROOT / "results" / "dev" / "phi4-mini" / "episodes.jsonl"
 
 
-def _load(name: str):
-    # import - scripts are not a package, so load them by path
-    spec = importlib.util.spec_from_file_location(name, REPO_ROOT / "scripts" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-vt = _load("view_trace")
-sa = _load("sample_for_audit")
+# scripts - view_trace.py and judge_eval.py sit at the repo root, which pytest puts on the import path
+import judge_eval as sa  # noqa: E402
+import view_trace as vt  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not DEV.exists(), reason="needs results/dev/phi4-mini/episodes.jsonl")
 

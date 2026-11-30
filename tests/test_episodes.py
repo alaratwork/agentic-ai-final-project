@@ -22,10 +22,10 @@ from pathlib import Path
 
 import pytest
 
-from harness.capabilities import CAPABILITIES
-from harness.episodes import (EpisodeSpec, expand_cells, expand_episodes, load_conditions,
-                              load_config, load_tasks, validate_conditions)
-from harness.faults import FaultSchedule
+from app.capabilities import CAPABILITIES
+from app.faults import FaultSchedule
+from evals.episodes import (EpisodeSpec, expand_cells, expand_episodes, load_conditions,
+                            load_config, load_tasks, validate_conditions)
 # imports end
 
 
@@ -182,7 +182,7 @@ def test_flawed_tool_belongs_to_the_tasks_capability():
 
 def test_seed_and_id_same_across_models_new_across_reps(monkeypatch):
     # pair - a second model must see the same episode (same id, seed, schedule)
-    import harness.episodes as episodes
+    import evals.episodes as episodes
     monkeypatch.setitem(episodes.MODELS, "other-model", {"backend": "ollama", "model": "x"})
     specs = expand_episodes(_config(models=["phi4-mini", "other-model"], tasks=["fx-01"], reps=2))
     by_model = {m: [(s.episode_id, s.seed) for s in specs if s.model == m]
@@ -226,8 +226,8 @@ def test_bad_config_is_an_error(overrides, message):
 
 
 def test_command_line_prints_the_dev_total():
-    # cli - python -m harness.episodes prints the dev total and its natural/prefilled split
-    run = subprocess.run([sys.executable, "-m", "harness.episodes", "configs/dev.yaml"],
+    # cli - python -m evals.episodes prints the dev total and its natural/prefilled split
+    run = subprocess.run([sys.executable, "-m", "evals.episodes", "configs/dev.yaml"],
                          cwd=REPO_ROOT, capture_output=True, text=True)
     assert run.returncode == 0, run.stderr
     assert "configs/dev.yaml: 80 episodes" in run.stdout

@@ -88,7 +88,7 @@ Department names are single words (customs, dispatch, records, supply, survey, p
 
 ## the task set
 
-`data/tasks/tasks.yaml` holds 40 tasks, eight per capability. Each one needs exactly one successful call and is graded on one field. Expected answers are not stored; the grader computes `cap.answer(cap.lookup(**args), field)`, so the world files stay the single source of truth. One shared `answer_instruction` asks for the bare value. The grader still needs to strip units, `°`, and thousands separators before `normalize` (fx answers like `1,919.04`).
+`evals/data/tasks.yaml` holds 40 tasks, eight per capability. Each one needs exactly one successful call and is graded on one field. Expected answers are not stored; the grader computes `cap.answer(cap.lookup(**args), field)`, so the world files stay the single source of truth. One shared `answer_instruction` asks for the bare value. The grader still needs to strip units, `°`, and thousands separators before `normalize` (fx answers like `1,919.04`).
 
 | capability | tasks | graded fields |
 |---|---|---|
@@ -110,5 +110,5 @@ Tasks deliberately left out of v1:
 ## open decisions
 
 - **Promote `stable_int`.** It lives in `forecast.py` now; all five capabilities need it, so it belongs in `base.py`.
-- **Write the description cues.** The neutral facts above are the text shared by a and b. The cue that differs between them comes from `data/facts/<name>.yaml` and is not designed here.
+- **Write the description cues.** The neutral facts above are the text shared by a and b. The cue that differs between them comes from `app/data/facts/<name>.yaml` and is not designed here.
 - **Use neutral names.** Register `names` as neutral pairs (e.g. `source_1` / `source_2`) if `_a` / `_b` might read as an ordering cue.

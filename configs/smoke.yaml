@@ -3,12 +3,12 @@
 # CONFIG layer - openrouter smoke test: one natural and one prefilled episode per paid model
 # Does: runs fc-01 in C0 and C4-explicit-prefilled on the three paid models, 6 episodes,
 #       capped at $0.50
-# Does not: check anything itself - scripts/smoke_openrouter.py runs it and checks the
+# Does not: check anything itself - smoke_openrouter.py runs it and checks the
 #       provider, cost, model id and that the prefilled history is accepted
 # Reasoning: a few cents here catches a wrong provider, a missing cost field or a
 #       rejected prefill before the 1,200 paid pilot episodes.
 
-# 3 models x 2 cells = 6 episodes, a few cents. run with scripts/smoke_openrouter.py,
+# 3 models x 2 cells = 6 episodes, a few cents. run with smoke_openrouter.py,
 # which also checks provider, cost, model id and that the prefilled history is accepted.
 
 name: smoke

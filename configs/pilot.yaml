@@ -3,7 +3,7 @@
 # CONFIG layer - the pilot: 10 tasks, every cell, both orders, 1 rep, all four models
 # Does: defines the 1,600-episode pilot - the same 400 episodes, ids and seeds for each
 #       of the four models, with a $10 budget on the paid ones
-# Does not: choose which models run now - --models on run_experiment.py does, so the
+# Does not: choose which models run now - --models on run_eval.py does, so the
 #       local and the paid models can run separately into the same folder
 # Reasoning: the pilot needs at least 10 tasks per condition and has to surface
 #       measurement problems early; it found the provider's cut-off replies and cost
@@ -14,8 +14,8 @@
 # where a capability has two (forecast high_c/high_f, ferry departs/arrives,
 # staff department/office). fp3 asks for at least 10 tasks per condition.
 # run the local model and the paid ones separately into the same folder:
-#   python scripts/run_experiment.py --config configs/pilot.yaml --models phi4-mini
-#   python scripts/run_experiment.py --config configs/pilot.yaml --models deepseek-v4-flash,qwen3.8-27b,gpt-oss-20b --workers 8
+#   python run_eval.py --config configs/pilot.yaml --models phi4-mini
+#   python run_eval.py --config configs/pilot.yaml --models deepseek-v4-flash,qwen3.8-27b,gpt-oss-20b --workers 8
 
 name: pilot
 models: [phi4-mini, deepseek-v4-flash, qwen3.8-27b, gpt-oss-20b]

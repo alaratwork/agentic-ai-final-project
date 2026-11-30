@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from langchain_core.messages import AIMessage
 
-from harness.budget import BudgetGuard, message_cost
+from evals.budget import BudgetGuard, message_cost
 # imports end
 
 

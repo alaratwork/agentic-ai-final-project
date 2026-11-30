@@ -2,7 +2,7 @@
 # final project: judging a tool by its cover
 # TEST layer - every metric on small hand-made records, answers worked out by hand
 # Does: checks each rate, interval, bootstrap, failure category and hypothesis
-#       row of harness/metrics.py, and scripts/compute_metrics.py end to end, on
+#       row of evals/metrics.py, and score_eval.py end to end, on
 #       records small enough to tally by hand in the comments
 # Does not: read real run results or call a model - every record is built by rec()
 # Reasoning: the hypotheses table is the project's answer, so each definition is
@@ -18,26 +18,28 @@
 from __future__ import annotations
 
 import csv
-import importlib.util
 import itertools
 import json
 from pathlib import Path
 
-from harness.metrics import (
+import pytest
+
+from app.capabilities import CAPABILITIES
+from evals.episodes import load_tasks
+from evals.metrics import (
     all_tables, attempts_before_switch, efficiency_rows, failure_rows, first_choice_rows,
     hypothesis, hypothesis_rows, latest_records, load_records, paired_bootstrap, percentile,
-    proportion, rq2_rows, study_b_rows, success_rows, wilson,
+    proportion, rescore, rescore_records, rq2_rows, study_b_rows, success_rows, wilson,
 )
 # imports end
 
 
 # tests start
 
-# script - scripts/ is not a package, so compute_metrics.py is loaded from its path
+# script - score_eval.py sits at the repo root, which pytest puts on the import path
+import score_eval as cm  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location("compute_metrics", REPO_ROOT / "scripts" / "compute_metrics.py")
-cm = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(cm)
 
 RICH = {"C1", "C3", "C4", "B2", "B3"}
 FLAWED_AB = {"C2": "a", "C4": "a", "B1": "a", "B3": "a", "C3": "b", "B2": "b"}
@@ -446,6 +448,7 @@ def test_script_reads_a_run_folder_and_writes_every_table(tmp_path, capsys):
     summary = (out / "summary.md").read_text()
     assert "## m1" in summary and "## m2" in summary and "| H1 |" in summary
     assert "natural-episode switching" in summary
+    assert "saved replies re-graded with no model calls; 0 verdict(s) differ" in summary
     assert summary.strip() in capsys.readouterr().out
 
 
@@ -457,5 +460,48 @@ def test_script_takes_explicit_files_and_an_out_folder(tmp_path):
     assert cm.main([str(path), "--out", str(tmp_path / "elsewhere")]) == 0
     assert (tmp_path / "elsewhere" / "hypotheses.csv").is_file()
     assert cm.main([str(tmp_path / "missing.jsonl")]) == 1
+
+
+# --- rescoring (scoring re-checks the saved replies) ----------------------
+
+def _answers(task_id: str) -> tuple[str, str]:
+    # answers - the clean and the planted (silent-error) answer, computed like the grader does
+    task = load_tasks()[task_id]
+    cap = CAPABILITIES[task["capability"]]()
+    clean = cap.lookup(**task["args"])
+    return (str(cap.answer(clean, task["field"])),
+            str(cap.answer(cap.perturb(task["args"], clean), task["field"])))
+
+
+def test_rescoring_replaces_a_stored_verdict_that_disagrees_with_the_reply():
+    # regrade - the verdict comes from the saved FINAL line, not from what the run stored
+    right, planted = _answers("fc-02")
+    stored_wrong = rec("C0", calls="a", correct=False, final_text=f"done\nFINAL: {right}")
+    fixed = rescore(stored_wrong)
+    assert fixed["correct"] and not fixed["matches_perturbed"] and fixed["grade_status"] == "graded"
+    took_planted = rescore(rec("C4-silent-prefilled", calls="", correct=True, final_text=f"FINAL: {planted}"))
+    assert not took_planted["correct"] and took_planted["matches_perturbed"]
+    records, regraded, changed = rescore_records([stored_wrong, rec("C0", calls="a", correct=True,
+                                                                  final_text=f"FINAL: {right}")])
+    assert (regraded, changed) == (2, 1) and all(r["correct"] for r in records)
+
+
+def test_rescoring_leaves_a_record_without_a_reply_alone():
+    # no reply - a provider error or stuck request has an empty final_text; nothing to grade
+    for record in (rec("C0", status="error", final_text=""), rec("C0", status="error")):
+        assert rescore(record) is record
+    assert rescore_records([rec("C0", status="error", final_text="")])[1:] == (0, 0)
+
+
+PILOT = sorted((REPO_ROOT / "results" / "pilot").glob("*/episodes.jsonl"))
+
+
+@pytest.mark.skipif(not PILOT, reason="needs the saved pilot records")
+def test_rescoring_reproduces_every_stored_pilot_verdict():
+    # pilot - today's grader on the saved replies gives back every verdict the runs stored
+    records = load_records(PILOT)
+    rescored, regraded, changed = rescore_records(records)
+    assert len(records) == 2146 and regraded == 1602 and changed == 0
+    assert rescored == records
 
 # tests end

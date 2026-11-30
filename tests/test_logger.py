@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from langchain_core.messages import AIMessage, HumanMessage
 
-from harness.logger import REQUIRED, build_record, make_episode_id, read_records, write_record
+from evals.logger import REQUIRED, build_record, make_episode_id, read_records, write_record
 # imports end
 
 

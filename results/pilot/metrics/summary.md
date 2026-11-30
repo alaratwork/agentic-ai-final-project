@@ -1,6 +1,7 @@
 # metrics summary
 
 1600 episodes (last record per model and episode) from 4 file(s). records with status "error" are counted but left out of every rate.
+grading: 1600 saved replies re-graded with no model calls; 0 verdict(s) differ from the grade stored at run time.
 hypothesis checks: pilot estimate; thresholds revisited after the pilot (FP2 4.1).
 
 ## deepseek-v4-flash

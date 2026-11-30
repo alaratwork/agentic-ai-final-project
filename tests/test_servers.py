@@ -24,10 +24,10 @@ from fastmcp import Client
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from harness.capabilities import CAPABILITIES
-from harness.capabilities.base import EXPLICIT_ERROR
-from harness.descriptions import render
-from harness.servers import build_server, stdio_connection
+from app.capabilities import CAPABILITIES
+from app.capabilities.base import EXPLICIT_ERROR
+from app.descriptions import render
+from app.servers import build_server, stdio_connection
 # imports end
 
 
@@ -117,7 +117,7 @@ def test_stdio_server_applies_its_fault_schedule():
 
 
 # tasks - read straight from tasks.yaml for one real set of args per capability
-TASKS = yaml.safe_load((Path(__file__).resolve().parents[1] / "data/tasks/tasks.yaml").read_text())["tasks"]
+TASKS = yaml.safe_load((Path(__file__).resolve().parents[1] / "evals/data/tasks.yaml").read_text())["tasks"]
 
 
 async def _stdio_pair(name, a, b, args, flaw_type):

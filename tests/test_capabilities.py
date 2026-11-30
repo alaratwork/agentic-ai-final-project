@@ -22,19 +22,19 @@ from pathlib import Path
 import pytest
 import yaml
 
-from harness.capabilities import CAPABILITIES
-from harness.capabilities.base import (EXPLICIT_ERROR, InjectedFailure,
-                                       check_perturbation)
-from harness.capabilities.forecast import ForecastCapability
+from app.capabilities import CAPABILITIES
+from app.capabilities.base import (EXPLICIT_ERROR, InjectedFailure,
+                                   check_perturbation)
+from app.capabilities.forecast import ForecastCapability
 # imports end
 
 
 # useful functions start
 
-TASKS_PATH = Path(__file__).resolve().parents[1] / "data" / "tasks" / "tasks.yaml"
+TASKS_PATH = Path(__file__).resolve().parents[1] / "evals" / "data" / "tasks.yaml"
 TASKS = yaml.safe_load(TASKS_PATH.read_text())["tasks"]
 
-# register - the shared registry in harness/capabilities/__init__.py
+# register - the shared registry in app/capabilities/__init__.py
 # (changed 2026-11-22, archit gupta: was a local dict)
 
 

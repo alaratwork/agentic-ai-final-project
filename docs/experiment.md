@@ -23,22 +23,22 @@ planned for FP4.
 ## How it works
 
 ```
-config (configs/*.yaml) → episode specs (harness/episodes.py)
+config (configs/*.yaml) → episode specs (evals/episodes.py)
   → per episode: fresh FastMCP servers with that episode's descriptions and fault schedule
-                 (harness/servers.py, harness/faults.py, harness/descriptions.py)
+                 (app/servers.py, app/faults.py, app/descriptions.py)
   → prompt (+ Study B note) and, for prefilled episodes, the first failed call
-                 (harness/prompts.py, harness/prefill.py)
-  → LangGraph tool-calling loop, step cap 10, model replies cached (harness/agent.py, harness/cache.py)
-  → grader (FINAL line vs clean and perturbed answers) → one JSONL record (harness/grader.py, harness/logger.py)
-  → metrics (harness/metrics.py)
+                 (evals/prompts.py, evals/prefill.py)
+  → LangGraph tool-calling loop, step cap 10, model replies cached (app/agent.py, evals/cache.py)
+  → grader (FINAL line vs clean and perturbed answers) → one JSONL record (evals/grader.py, evals/logger.py)
+  → metrics (evals/metrics.py)
 ```
 
-`harness/runner.py` (`run_spec`) is the one path every episode takes.
+`evals/runner.py` (`run_spec`) is the one path every episode takes.
 
 ## Conditions
 
 The manipulated variables are the tools' **descriptions** (rich vs. poor, rendered from one
-fact sheet per capability, so both state the same facts: `python scripts/check_descriptions.py`),
+fact sheet per capability, so both state the same facts: `python check_descriptions.py`),
 **which tool fails** and **how** (explicit `503 Service Unavailable: upstream timeout`, or a
 silent, believable wrong value), and in Study B a **reliability note** in the system prompt.
 
@@ -56,7 +56,7 @@ silent, believable wrong value), and in Study B a **reliability note** in the sy
 Every flawed condition runs once with explicit and once with silent errors, which gives
 **20 cells**: 14 natural (`C0`, `C1`, `C2-explicit`, `C2-silent`, …, `B3-silent`) and 6
 prefilled (`C2-explicit-prefilled`, …, `C4-silent-prefilled`). The definitions live in
-`configs/conditions.yaml`. Every cell runs in both **tool orders**: `ab` is the condition as
+`evals/data/conditions.yaml`. Every cell runs in both **tool orders**: `ab` is the condition as
 written, and `ba` gives tool b everything tool a had (style and flaw). Tools are always listed
 a then b.
 
@@ -77,17 +77,17 @@ wording.
 One episode (debugging; shows the prompt, every call and the grade):
 
 ```bash
-python scripts/run_one.py --task fc-01                                  # C0, order ab
-python scripts/run_one.py --task fc-01 --cell C1 --order ba             # rich description on tool b
-python scripts/run_one.py --task fc-01 --cell C4-explicit-prefilled     # rich tool already failed
-python scripts/run_one.py --task fx-01 --cell B3-silent --model qwen3.8-27b
+python run_app.py --task fc-01                               # C0, order ab
+python run_app.py --task fc-01 --cell C1 --order ba          # rich description on tool b
+python run_app.py --task fc-01 --cell C4-explicit-prefilled  # rich tool already failed
+python run_app.py --task fx-01 --cell B3-silent --model qwen3.8-27b
 ```
 
 A whole experiment from a config (any condition subset is a config: `cells: [C1, C4-silent]`):
 
 ```bash
-python -m harness.episodes configs/dev.yaml                  # preview the episode list
-python scripts/run_experiment.py --config configs/dev.yaml   # 80 episodes on phi-4-mini
+python -m evals.episodes configs/dev.yaml      # preview the episode list
+python run_eval.py --config configs/dev.yaml   # 80 episodes on phi-4-mini
 ```
 
 - Records go to `results/<run>/<model>/episodes.jsonl` as each episode ends. Next to them,
@@ -109,18 +109,24 @@ python scripts/run_experiment.py --config configs/dev.yaml   # 80 episodes on ph
 1 rep = 400 episodes per model, on all four models.
 
 ```bash
-python scripts/run_experiment.py --config configs/pilot.yaml --models phi4-mini
-python scripts/smoke_openrouter.py          # 6 cheap episodes; all checks must PASS first
-python scripts/run_experiment.py --config configs/pilot.yaml \
+python run_eval.py --config configs/pilot.yaml --models phi4-mini
+python smoke_openrouter.py   # 6 cheap episodes; all checks must PASS first
+python run_eval.py --config configs/pilot.yaml \
     --models deepseek-v4-flash,qwen3.8-27b,gpt-oss-20b --workers 8
-python scripts/compute_metrics.py results/pilot
+python score_eval.py results/pilot
 ```
 
 ## Metrics
 
 ```bash
-python scripts/compute_metrics.py results/pilot     # or any results/<run> folder
+python score_eval.py results/pilot   # or any results/<run> folder
 ```
+
+Scoring reads only the saved records: it first re-grades every saved reply with today's
+grader (`evals/metrics.py: rescore`), against answers computed from the world data, then
+computes every metric. It makes no model calls, so a fix to the grader or a metric is
+rescored in seconds; `summary.md` says how many verdicts differ from the grade stored at run
+time (0 for the pilot).
 
 Writes CSVs and `summary.md` to `results/<run>/metrics/`, with a 95% Wilson interval for
 every proportion:
@@ -143,9 +149,9 @@ McNemar tests are planned for FP4.
 ## Checking the measures
 
 ```bash
-python scripts/view_trace.py results/pilot/qwen3.8-27b/episodes.jsonl --episode <episode_id>
-python scripts/sample_for_audit.py results/pilot --n 20     # sample + trace pages to label by hand
-python scripts/sample_for_audit.py results/pilot --score    # grader vs. human agreement
+python view_trace.py results/pilot/qwen3.8-27b/episodes.jsonl --episode <episode_id>
+python judge_eval.py results/pilot --n 20    # sample + trace pages to label by hand
+python judge_eval.py results/pilot --score   # grader vs. human agreement
 ```
 
 `view_trace.py` writes one self-contained HTML page per episode: both tool descriptions, the
@@ -190,15 +196,17 @@ included). OpenRouter requests pin one provider:
 ## Repository layout
 
 ```
-configs/            conditions.yaml, dev.yaml, pilot.yaml, smoke.yaml, ollama/ (Modelfile)
-data/world/         the fictional Verrin Coast data (one JSON per capability)
-data/facts/         one fact sheet per capability; data/templates/ rich.j2 and poor.j2
-data/tasks/         tasks.yaml (40 single-step tasks; answers computed, never stored)
-harness/            capabilities/, servers, faults, descriptions, episodes, prompts, prefill,
-                    agent, models, cache, budget, runner, grader, logger, metrics
-scripts/            run_one, run_experiment, smoke_openrouter, compute_metrics,
-                    view_trace, sample_for_audit, check_descriptions
-tests/              pytest tests (offline)
+app/                the application: agent, models, servers, faults, descriptions, capabilities/
+app/data/           world/ (the fictional Verrin Coast, one JSON per capability), facts/
+                    (one fact sheet per capability), templates/ (rich.j2 and poor.j2)
+evals/              the evaluation suite: episodes, prompts, prefill, runner, grader, logger,
+                    cache, budget, metrics
+evals/data/         conditions.yaml (the 20 cells), tasks.yaml (40 single-step tasks;
+                    answers computed, never stored)
+configs/            dev.yaml, pilot.yaml, smoke.yaml, ollama/ (Modelfile)
+*.py at the root    run_app, run_eval, judge_eval, score_eval, view_trace,
+                    check_descriptions, smoke_openrouter
+tests/              pytest tests (offline); test_layout.py checks the W10b rules
 results/            dev/ and pilot/ runs, sample/ records
 docs/               progress.md (build log and every change since FP2), capability_design.md,
                     architecture.jpeg, reference/

@@ -17,8 +17,8 @@ from __future__ import annotations
 
 import pytest
 
-from harness.capabilities.base import EXPLICIT_ERROR
-from harness.faults import BLOCK, FaultSchedule, annotate_outcomes
+from app.capabilities.base import EXPLICIT_ERROR
+from app.faults import BLOCK, FaultSchedule, annotate_outcomes
 # imports end
 
 

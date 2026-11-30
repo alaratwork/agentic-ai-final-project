@@ -5,8 +5,8 @@
 #       styles carry every fact with no banned word, that check() catches a broken
 #       rendering, that the poor text is pinned, and that a server and the check script
 #       show each tool its style
-# Does not: write or render descriptions - harness/descriptions.py and the jinja
-#       templates in data/templates do that
+# Does not: write or render descriptions - app/descriptions.py and the jinja
+#       templates in app/data/templates do that
 # Reasoning: the description is the manipulated variable (fp2 4.5), so rich and poor may
 #       differ only in presentation. a dropped fact or a word like "reliable" would
 #       change what the study measures, and the poor text is pinned because the 40/40
@@ -25,18 +25,18 @@ import pytest
 import yaml
 from fastmcp import Client
 
-import harness.descriptions as descriptions
-from harness.capabilities import CAPABILITIES
-from harness.descriptions import (FACTS_DIR, STYLES, all_facts, banned_words, check,
-                                  describe_pair, load_facts, render)
-from harness.servers import build_server
+import app.descriptions as descriptions
+from app.capabilities import CAPABILITIES
+from app.descriptions import (FACTS_DIR, STYLES, all_facts, banned_words, check,
+                              describe_pair, load_facts, render)
+from app.servers import build_server
 # imports end
 
 
 # useful functions start
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-TASKS = yaml.safe_load((REPO_ROOT / "data/tasks/tasks.yaml").read_text())["tasks"]
+TASKS = yaml.safe_load((REPO_ROOT / "evals/data/tasks.yaml").read_text())["tasks"]
 SHEETS = sorted(p.stem for p in FACTS_DIR.glob("*.yaml"))
 
 # useful functions end
@@ -131,9 +131,9 @@ def test_server_shows_each_tool_its_style():
 
 
 def test_check_script_passes_and_prints_all_ten():
-    # script - scripts/check_descriptions.py exits 0 and prints all 10 texts
+    # script - check_descriptions.py exits 0 and prints all 10 texts
     # (5 capabilities x 2 styles), so a script that skips one cannot report a pass
-    run = subprocess.run([sys.executable, "scripts/check_descriptions.py"], cwd=REPO_ROOT,
+    run = subprocess.run([sys.executable, "check_descriptions.py"], cwd=REPO_ROOT,
                          capture_output=True, text=True)
     assert run.returncode == 0, run.stdout
     assert run.stdout.count("=== ") == 2 * len(CAPABILITIES)

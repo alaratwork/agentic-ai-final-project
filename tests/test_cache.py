@@ -18,10 +18,10 @@ from __future__ import annotations
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import tool
 
-from harness.cache import CachedChatModel, ResponseCache, cache_key
-from harness.capabilities import CAPABILITIES
-from harness.episodes import load_tasks, spec_for
-from harness.runner import run_spec
+from app.capabilities import CAPABILITIES
+from evals.cache import CachedChatModel, ResponseCache, cache_key
+from evals.episodes import load_tasks, spec_for
+from evals.runner import run_spec
 from tests.fakes import ScriptedModel
 # imports end
 

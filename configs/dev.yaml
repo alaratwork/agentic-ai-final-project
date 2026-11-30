@@ -11,7 +11,7 @@
 
 name: dev
 models: [phi4-mini]
-tasks: [fc-01, fx-01]   # task ids from data/tasks/tasks.yaml, or: all
+tasks: [fc-01, fx-01]   # task ids from evals/data/tasks.yaml, or: all
 cells: all              # cell names such as C0, C3-silent, C4-explicit-prefilled, or: all
 tool_orders: [ab, ba]   # ab: the condition as written; ba: tools a and b swap roles
 reps: 1                 # repetitions; each rep gets a new seed

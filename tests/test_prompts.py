@@ -16,9 +16,9 @@ from __future__ import annotations
 import pytest
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from harness.episodes import expand_episodes, load_tasks, spec_for
-from harness.prompts import (SYSTEM_PROMPT, build_messages, load_instruction, reliability_note,
-                             system_prompt)
+from evals.episodes import expand_episodes, load_tasks, spec_for
+from evals.prompts import (SYSTEM_PROMPT, build_messages, load_instruction, reliability_note,
+                           system_prompt)
 # imports end
 
 

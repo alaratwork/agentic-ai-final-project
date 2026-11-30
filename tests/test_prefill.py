@@ -20,12 +20,13 @@ import json
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
-from harness.capabilities import CAPABILITIES
-from harness.capabilities.base import EXPLICIT_ERROR
-from harness.descriptions import render
-from harness.episodes import load_tasks, spec_for
-from harness.prefill import PREFILL_ID, prefill_call, prefill_messages
-from harness.runner import connections_for, run_spec
+from app.agent import prefill_messages
+from app.capabilities import CAPABILITIES
+from app.capabilities.base import EXPLICIT_ERROR
+from app.descriptions import render
+from evals.episodes import load_tasks, spec_for
+from evals.prefill import PREFILL_ID, prefill_call
+from evals.runner import connections_for, run_spec
 from tests.fakes import BrokenModel, ScriptedModel
 # imports end
 

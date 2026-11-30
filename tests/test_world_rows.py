@@ -19,16 +19,16 @@ from pathlib import Path
 import pytest
 import yaml
 
-from harness.capabilities import CAPABILITIES
-from harness.capabilities.base import check_perturbation
-from harness.capabilities.ferry import to_minutes
+from app.capabilities import CAPABILITIES
+from app.capabilities.base import check_perturbation
+from app.capabilities.ferry import to_minutes
 # imports end
 
 
 # tests start
 
 # tasks - tasks.yaml, read for its graded fields and fx amounts
-TASKS = yaml.safe_load((Path(__file__).resolve().parents[1] / "data/tasks/tasks.yaml").read_text())["tasks"]
+TASKS = yaml.safe_load((Path(__file__).resolve().parents[1] / "evals/data/tasks.yaml").read_text())["tasks"]
 # graded - every field any task grades, per capability
 GRADED = {name: sorted({t["field"] for t in TASKS if t["capability"] == name}) for name in CAPABILITIES}
 # amounts - every amount the fx tasks use, plus a small and a round one

@@ -22,13 +22,13 @@ import json
 import httpx
 import pytest
 
-import harness.models as models
-from harness.capabilities import CAPABILITIES
-from harness.descriptions import render
-from harness.episodes import load_tasks, spec_for
-from harness.models import (MODELS, OpenRouterChat, model_info, openrouter_body, openrouter_key,
-                            openrouter_kwargs)
-from harness.runner import run_spec
+import app.models as models
+from app.capabilities import CAPABILITIES
+from app.descriptions import render
+from app.models import (MODELS, OpenRouterChat, model_info, openrouter_body, openrouter_key,
+                        openrouter_kwargs)
+from evals.episodes import load_tasks, spec_for
+from evals.runner import run_spec
 # imports end
 
 
@@ -123,7 +123,7 @@ def test_prefilled_episode_end_to_end_over_openrouter(tmp_path):
     # prefill - the failed call and its 503 go out as ordinary history, and only the model's
     # own two replies are costed
     # the agent sees the rich tool already failed, switches to b, answers right
-    from harness.cache import ResponseCache
+    from evals.cache import ResponseCache
     spec = spec_for("fc-01", "C4-explicit-prefilled", "ab", model="deepseek-v4-flash")
     fake = FakeOpenRouter([reply(tool="forecast_lookup_b", args=TASK["args"], cost=0.0004),
                            reply(content=f"FINAL: {RIGHT}", cost=0.0002)])
@@ -152,7 +152,7 @@ def test_prefilled_episode_end_to_end_over_openrouter(tmp_path):
 def test_run_spec_closes_the_http_client_of_a_model_it_built(monkeypatch):
     # close - a client left open printed "event loop is closed" errors in the paid pilot
     # a model run_spec builds is closed inside the episode's own event loop
-    import harness.runner as runner
+    import evals.runner as runner
     built = []
 
     def fake_get_chat_model(name, seed=0):
@@ -196,16 +196,9 @@ def test_requests_time_out_and_retry():
 
 
 def _smoke_module():
-    # load - scripts/ is not a package, so the smoke script is loaded from its file path
-    import importlib.util
-    import sys
-    from pathlib import Path
-    root = Path(__file__).resolve().parents[1]
-    sys.path.insert(0, str(root / "scripts"))
-    spec = importlib.util.spec_from_file_location("smoke_openrouter", root / "scripts" / "smoke_openrouter.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    # load - smoke_openrouter.py sits at the repo root, which pytest puts on the import path
+    import smoke_openrouter
+    return smoke_openrouter
 
 
 def _smoke_record(cell, **overrides):

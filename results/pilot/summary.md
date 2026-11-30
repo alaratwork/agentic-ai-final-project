@@ -14,7 +14,7 @@ Reasoning: the pilot is where the harness is tested on real models, so every pro
 
 **Status: complete for all four models** (1,600 episodes), and the grader passed its 20-row
 blind human audit (20/20 agreement, Cohen's kappa 1.00). Full tables: `metrics/summary.md`
-and `metrics/*.csv` (`python scripts/compute_metrics.py results/pilot`); audit in `audit/`.
+and `metrics/*.csv` (`python score_eval.py results/pilot`); audit in `audit/`.
 
 Design: `configs/pilot.yaml`. 10 tasks (02 and 06 of each capability) × 20 cells × 2 tool
 orders × 1 rep = 400 episodes per model, the same tasks and the same episode ids (so the same
@@ -120,8 +120,8 @@ both orders, phi-4-mini's rate is 0.43, pulled down by its extra no-call episode
 ## Grader audit
 
 ```bash
-python scripts/sample_for_audit.py results/pilot --n 20   # sheet, key and blind trace pages
-python scripts/sample_for_audit.py results/pilot --score  # after labeling human_correct
+python judge_eval.py results/pilot --n 20   # sheet, key and blind trace pages
+python judge_eval.py results/pilot --score  # after labeling human_correct
 ```
 
 Result: `audit/audit_agreement.txt` (20/20, kappa 1.00, no disagreements).
