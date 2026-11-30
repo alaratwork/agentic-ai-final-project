@@ -1,9 +1,16 @@
-# file:     scripts/run_one.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  run one episode (task x cell x tool order x rep) on one model and show it (debug tool)
-# updated:  2026-11-29
-
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# SCRIPT layer - runs one episode on one model and shows it call by call (debug tool)
+# Does: builds one episode (task x cell x tool order x rep) with spec_for, runs it, appends
+#       its record to results/dev/episodes.jsonl (or --out), and prints the prompt, the
+#       prefilled call, every tool call with its injected outcome, the reply and the grade
+# Does not: use the response cache or the budget guard, or skip an episode already
+#       logged - every run asks the model again; batches are scripts/run_experiment.py
+# Reasoning: a cell names the whole condition, so the old per-variable flags were dropped
+#       (phase 8) and a debug run cannot drift from the real episode. it says why no tool
+#       ran, because phi-4-mini sometimes writes its call as text (st-01 in phase 6), and
+#       warns when a call disagrees with the fault schedule, which means a harness bug.
+#
 # the episode is built by harness.episodes, so it has the same id, seed,
 # descriptions, fault schedule, prompt and prefill it gets in a full run.
 # examples:
@@ -11,6 +18,7 @@
 #   python scripts/run_one.py --task fc-01 --cell C1 --order ba  (rich description on b)
 #   python scripts/run_one.py --task fc-01 --cell C4-explicit-prefilled
 
+# imports start
 from __future__ import annotations
 
 import argparse
@@ -25,11 +33,16 @@ sys.path.insert(0, str(REPO_ROOT))
 from harness.episodes import EXPOSURES, TOOL_ORDERS, spec_for  # noqa: E402
 from harness.logger import write_record  # noqa: E402
 from harness.runner import run_spec  # noqa: E402
+# imports end
+
+
+# useful functions start
 
 DEFAULT_OUT = REPO_ROOT / "results" / "dev" / "episodes.jsonl"
 
 
 def parse_args() -> argparse.Namespace:
+    # args - task, cell, order, rep and exposure fix the episode's id and seed; model does not
     parser = argparse.ArgumentParser(description="run one episode end to end and log the record")
     parser.add_argument("--task", required=True, help="task id, e.g. fc-01")
     parser.add_argument("--cell", default="C0", help="e.g. C0, C1, C3-silent, C4-explicit-prefilled")
@@ -43,12 +56,18 @@ def parse_args() -> argparse.Namespace:
 
 
 def show_call(label: str, call: dict) -> None:
+    # call - one tool call with its step, latency and injected outcome, then its result
     print(f"{label} (step {call['step']}) {call['tool']}({json.dumps(call['args'])})"
           f"  [{call['latency_ms']} ms] injected={call.get('injected')}")
     print(f"  -> {'ERROR ' if call['is_error'] else ''}{call['result']}\n")
 
+# useful functions end
+
+
+# main function start
 
 def main() -> None:
+    # main - an unknown task, cell or model exits with the known names, not a traceback
     args = parse_args()
     try:
         spec = spec_for(args.task, args.cell, args.order, args.rep, args.model, args.exposure)
@@ -89,3 +108,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+# main function end

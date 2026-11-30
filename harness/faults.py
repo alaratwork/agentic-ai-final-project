@@ -1,9 +1,17 @@
-# file:     harness/faults.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  seeded fault schedule - which call to which tool gets which outcome
-# updated:  2026-11-22
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# CONDITION layer - seeded fault schedule, which call to which tool gets which outcome
+# Does: fixes in advance, from the episode id, whether each call to each tool is
+#       clean, an explicit 503 or silent; gives servers.py the decide() hook; and
+#       replays the schedule over a finished tool log to label every call
+# Does not: apply a failure - the capability raises the 503 or perturbs the
+#       result (base.py) - and the tool that is not flawed is always clean
+# Reasoning: natural mode fails exactly 3 of every 10 calls, not 30% per call,
+#       so the realized success rate is exactly fp2's 70% and the study b note
+#       shows the same rates in every episode (phase 3). the replay checks every
+#       logged 503; the pilot had 0 mismatches over 1,600 episodes.
 
+# imports start
 from __future__ import annotations
 
 import threading
@@ -11,6 +19,9 @@ from collections import Counter
 from typing import Literal
 
 from harness.capabilities.base import EXPLICIT_ERROR, Outcome, stable_int
+# imports end
+
+# useful functions start
 
 MODES = ("natural", "prefilled")
 FLAW_TYPES = ("explicit", "silent")
@@ -87,3 +98,5 @@ def annotate_outcomes(params: dict, tool_log: list[dict]) -> int:
         else:
             entry["injected"] = None
     return mismatches
+
+# useful functions end

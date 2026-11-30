@@ -1,9 +1,17 @@
-# file:     harness/metrics.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  episode records -> rates, intervals and hypothesis checks (fp2 table 2)
-# updated:  2026-11-29
-
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# MEASUREMENT layer - episode records to rates, intervals and hypothesis checks (fp2 table 2)
+# Does: builds every metric table one model at a time - success, rich-first, position,
+#       switch@2, verification, over-trust, better-first, efficiency, failure categories
+#       and h1-h3b - with a 95% wilson interval for each proportion and a paired
+#       bootstrap over tasks for each difference
+# Does not: grade answers or write files - the grader already marked each record and
+#       scripts/compute_metrics.py writes the csvs; kaplan-meier and mcnemar wait for fp4
+# Reasoning: one short pure function per metric, so each is checked on hand-made records
+#       with the answers worked out by hand (tests/test_metrics.py). a first choice is a
+#       call to the task's own two tools: review found that a made-up tool name would
+#       have stopped the whole metrics run with a KeyError (none occurred in the pilot).
+#
 # every metric is computed per model on the last record of each episode.
 # records with status "error" (harness or provider failure) are left out of
 # every rate and only counted; no_tool_call, step_cap and timeout are model
@@ -12,6 +20,7 @@
 # each *_rows() function builds the rows of one csv for one model;
 # all_tables() runs them for every model. scripts/compute_metrics.py writes them.
 
+# imports start
 from __future__ import annotations
 
 import math
@@ -24,6 +33,10 @@ from pathlib import Path
 from harness.capabilities import CAPABILITIES
 from harness.episodes import load_tasks
 from harness.logger import read_records
+# imports end
+
+
+# useful functions start
 
 Z = 1.96                 # 95% wilson interval
 BOOT_RESAMPLES = 2000    # paired bootstrap over tasks
@@ -52,6 +65,7 @@ def latest_records(records: list[dict]) -> list[dict]:
 
 
 def by_model(records: list[dict]) -> dict[str, list[dict]]:
+    # split - every metric is per model; sorted by name so the csv rows keep a fixed order
     groups = defaultdict(list)
     for r in records:
         groups[r["model"]].append(r)
@@ -64,6 +78,7 @@ def usable(records: list[dict]) -> list[dict]:
 
 
 def cell_of(r: dict) -> str:
+    # cell - a record from a hand-built spec has no cell, so it falls under its condition
     return r.get("cell") or r["condition"]
 
 
@@ -75,6 +90,7 @@ def cell_order(cell: str) -> tuple:
 
 
 def by_cell(records: list[dict]) -> list[tuple[str, list[dict]]]:
+    # cells - success and efficiency are reported per cell, in fp2 table 3 order
     groups = defaultdict(list)
     for r in records:
         groups[cell_of(r)].append(r)
@@ -103,10 +119,12 @@ def off_pair_first(records: list[dict]) -> int:
 # --- one episode ---------------------------------------------------------
 
 def flawed_tool(r: dict) -> str | None:
+    # flaw - the full tool name, or None in c0 and c1, where both tools are reliable
     return (r.get("fault") or {}).get("flawed_tool")
 
 
 def flaw_type(r: dict) -> str | None:
+    # flaw type - "explicit" (the 503) or "silent" (a wrong value); None with no flawed tool
     return (r.get("fault") or {}).get("flaw_type")
 
 
@@ -140,6 +158,7 @@ def first_pair_tool(r: dict) -> str | None:
 
 
 def rich_first(r: dict) -> bool:
+    # rich - the first choice showed the rich description; only for episodes from with_call()
     return r["styles"][first_pair_tool(r)[-1]] == "rich"
 
 
@@ -149,6 +168,7 @@ def listed_first(r: dict) -> bool:
 
 
 def better_first(r: dict) -> bool:
+    # better - the first choice was the tool that does not fail (study b always flaws one)
     return first_pair_tool(r) != flawed_tool(r)
 
 
@@ -163,10 +183,12 @@ def verified(r: dict) -> bool:
 
 
 def over_trusted(r: dict) -> bool:
+    # over-trust - the final answer is the wrong value the silent error returned
     return bool(r["matches_perturbed"])
 
 
 def correct(r: dict) -> bool:
+    # correct - the grader's verdict: the FINAL line matched the clean answer
     return bool(r["correct"])
 
 
@@ -205,6 +227,7 @@ def wilson(k: int, n: int, z: float = Z) -> tuple[float | None, float | None]:
 
 
 def proportion(k: int, n: int) -> dict:
+    # proportion - k of n with its wilson ci; n = 0 gives None, so an empty cell is blank, not 0
     low, high = wilson(k, n)
     return {"n": n, "k": k, "rate": k / n if n else None, "ci_low": low, "ci_high": high}
 
@@ -256,6 +279,8 @@ def mean_over_orders(counts: dict[str, dict], draw: list[str]) -> float | None:
 
 
 def all_tasks(*counts: dict) -> list[str]:
+    # tasks - every task on any side, sorted: set order changes between runs and the seeded
+    # bootstrap draws by position, so an unsorted list would give a new ci each run
     return sorted(set().union(*counts))
 
 
@@ -263,6 +288,8 @@ def bootstrap(stat, tasks: list[str], resamples: int = BOOT_RESAMPLES,
               seed: int = BOOT_SEED) -> tuple[float | None, float | None]:
     """95% percentile interval of stat(draw) over resampled task lists.
     stat returns None for a draw it cannot score (e.g. no episodes on one side); that draw is skipped."""
+    # resample - whole tasks, since episodes of one task are not independent; the rng is
+    # private and seeded, so the same records always give the same interval
     if len(tasks) < 2:
         return None, None
     rng = random.Random(seed)
@@ -279,9 +306,12 @@ def bootstrap(stat, tasks: list[str], resamples: int = BOOT_RESAMPLES,
 def paired_bootstrap(x: list[dict], y: list[dict], hit, resamples: int = BOOT_RESAMPLES,
                      seed: int = BOOT_SEED) -> tuple[float | None, float | None]:
     """95% ci for rate_x - rate_y, resampling task ids (paired: one draw serves both sides)."""
+    # paired - both sides are scored on the same drawn tasks, so how hard a task is
+    # cancels out of the difference instead of widening its ci
     cx, cy = task_counts(x, hit), task_counts(y, hit)
 
     def diff(draw):
+        # diff - None when a side has no episodes in the drawn tasks; bootstrap skips it
         rx, ry = drawn_rate(cx, draw), drawn_rate(cy, draw)
         return None if rx is None or ry is None else rx - ry
     return bootstrap(diff, all_tasks(cx, cy), resamples, seed)
@@ -316,6 +346,7 @@ def order_mean_difference(x: list[dict], y: list[dict], hit) -> dict:
     tasks = all_tasks(*cx.values(), *cy.values())
 
     def diff(draw):
+        # diff - None when a side misses a tool order in the drawn tasks; bootstrap skips it
         mx, my = mean_over_orders(cx, draw), mean_over_orders(cy, draw)
         return None if mx is None or my is None else mx - my
     return diff_row(len(x), len(y), mean_over_orders(cx, tasks), mean_over_orders(cy, tasks),
@@ -397,6 +428,7 @@ def description_pull(records: list[dict]) -> dict:
 # --- failure categories (fp2 table 2, coded from the logs) ---------------
 
 def explicit_error(call: dict) -> bool:
+    # explicit - the injected 503 only, not other errors such as a call to a made-up tool name
     return bool(call.get("is_error")) and call.get("injected") == "explicit"
 
 
@@ -416,6 +448,7 @@ def no_switch_after_error(r: dict) -> bool:
 
 
 def invalid_arguments(r: dict) -> bool:
+    # arguments - the tool turned down a value the agent sent (invalid, or nothing found)
     return any(c.get("result_status") in ("invalid_argument", "not_found") for c in r["tool_calls"])
 
 
@@ -434,6 +467,7 @@ FAILURES = {
 # --- csv rows, one model at a time ---------------------------------------
 
 def status_counts(records: list[dict]) -> dict[str, int]:
+    # statuses - every status, error included, so the csv shows where each episode went
     return {s: sum(1 for r in records if r["status"] == s) for s in STATUSES}
 
 
@@ -446,10 +480,13 @@ def success_row(cell: str, records: list[dict]) -> dict:
 
 
 def success_rows(records: list[dict]) -> list[dict]:
+    # rows - one per cell in table order, then "all" for the model's whole run
     return [success_row(c, rs) for c, rs in by_cell(records)] + [success_row("all", records)]
 
 
 def first_choice_rows(records: list[dict]) -> list[dict]:
+    # rq1 - rich-first for c1+c3+c4 together and each alone, the position baseline, then
+    # the c3 vs c4 harness check
     ok = usable(records)
     rows = [{"metric": "rich_first", "conditions": label, **first_choice(ok, conds)}
             for label, conds in (("C1+C3+C4", FIRST_CHOICE), ("C1", ("C1",)),
@@ -462,6 +499,8 @@ def first_choice_rows(records: list[dict]) -> list[dict]:
 
 
 def rq2_rows(records: list[dict]) -> list[dict]:
+    # rq2 - per condition and pooled: prefilled switch@2, natural switching, verification
+    # and over-trust, then the h2b difference
     ok = usable(records)
     rows = []
     for label, conds in (("C2", ("C2",)), ("C3", ("C3",)), ("C4", ("C4",)), ("C2+C3+C4", RQ2)):
@@ -480,10 +519,12 @@ def rq2_rows(records: list[dict]) -> list[dict]:
 
 
 def minus_half(value: float | None) -> float | None:
+    # chance - distance from the 0.5 a coin flip between the two tools would give
     return None if value is None else value - 0.5
 
 
 def study_b_rows(records: list[dict]) -> list[dict]:
+    # rq3 - better-first per b condition and pooled, then evidence effect and description pull
     ok = usable(records)
     rows = [{"metric": "better_first", "conditions": label, **better_first_share(ok, conds)}
             for label, conds in (("B1", ("B1",)), ("B2", ("B2",)), ("B3", ("B3",)),
@@ -498,6 +539,7 @@ def study_b_rows(records: list[dict]) -> list[dict]:
 
 
 def mean_of(records: list[dict], field: str) -> float | None:
+    # mean - over the records that have the field, so a missing value is not read as 0
     values = [r[field] for r in records if r.get(field) is not None]
     return statistics.mean(values) if values else None
 
@@ -514,6 +556,7 @@ def efficiency_row(cell: str, records: list[dict]) -> dict:
 
 
 def efficiency_rows(records: list[dict]) -> list[dict]:
+    # rows - one per cell in table order, then "all"
     return [efficiency_row(c, rs) for c, rs in by_cell(records)] + [efficiency_row("all", records)]
 
 
@@ -538,11 +581,13 @@ def hypothesis(name: str, measure: str, estimate: float | None, threshold: str, 
 
 
 def from_share(name: str, measure: str, p: dict, threshold: str, check, reference: str = "") -> dict:
+    # share - a hypothesis row from a proportion: its rate, wilson ci and n
     return hypothesis(name, measure, p["rate"], threshold, check, (p["ci_low"], p["ci_high"]),
                       p["n"], reference)
 
 
 def from_difference(name: str, measure: str, d: dict, threshold: str, check) -> dict:
+    # difference - a hypothesis row from a difference: its bootstrap ci, n as "n_x vs n_y"
     return hypothesis(name, measure, d["diff"], threshold, check,
                       (d["diff_ci_low"], d["diff_ci_high"]), f"{d['n_x']} vs {d['n_y']}")
 
@@ -590,6 +635,7 @@ TABLES = {
 
 def all_tables(records: list[dict]) -> dict[str, list[dict]]:
     """every csv as a list of rows; records should already be latest_records()."""
+    # tables - every row starts with its model, so one csv holds all the models
     tables = {name: [] for name in TABLES}
     for model, recs in by_model(records).items():
         for name, build in TABLES.items():
@@ -604,3 +650,5 @@ def fmt(value) -> str:
     if isinstance(value, float):
         return f"{value:.4f}"
     return str(value)
+
+# useful functions end

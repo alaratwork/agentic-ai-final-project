@@ -1,3 +1,11 @@
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# CONFIG layer - files git never tracks
+# Does: keeps secrets (.env), the local venv, python caches and the response cache out
+# Does not: ignore results/ - saved run records are part of the repo on purpose
+# Reasoning: the response cache is large and rebuilt by any replay, and an api key must
+#       never reach a public repo.
+
 .env
 .venv/
 __pycache__/

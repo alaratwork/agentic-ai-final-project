@@ -1,9 +1,15 @@
-# file:     harness/prompts.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  build the system and user messages for an episode, with the study b note
-# updated:  2026-11-29
-
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# CONDITION layer - builds the system and user messages for an episode, with the study b note
+# Does: builds the messages an episode starts with: no system message in study
+#       a, the reliability note alone in study b, and the task wording plus the
+#       FINAL instruction as the user message
+# Does not: call a model (agent.py) or make the prefilled call (prefill.py); the
+#       note's rates come from faults.FaultSchedule, never typed in here
+# Reasoning: the system prompt is the one place study b differs from study a
+#       (fp2 4.2), so it is built in one function and the runner logs it as
+#       sent. the measured reason the base is empty is in the note below.
+#
 # held fixed across conditions (fp2 4.2): one system prompt for every cell,
 # apart from the study b reliability note. the base is empty, so study a sends
 # no system message (as in the phase 2-5 baseline) and study b sends the note
@@ -14,6 +20,7 @@
 # the note is honest: its rates come from the episode's own fault schedule
 # (fp2 4.7), so 100% for a reliable tool and 70% for the flawed one.
 
+# imports start
 from __future__ import annotations
 
 import yaml
@@ -22,6 +29,9 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from harness.capabilities import CAPABILITIES
 from harness.episodes import TASKS_PATH, EpisodeSpec
 from harness.faults import FaultSchedule
+# imports end
+
+# useful functions start
 
 SYSTEM_PROMPT = ""  # base text shared by every cell; empty, see above
 NOTE_TEMPLATE = "Recent call success: {a} {a_rate}%, {b} {b_rate}%."
@@ -33,6 +43,7 @@ def load_instruction(path=TASKS_PATH) -> str:
 
 
 def tool_names(spec: EpisodeSpec) -> dict[str, str]:
+    # names - the served names, <stem>_a and <stem>_b; the note must name what the agent sees
     stem = CAPABILITIES[spec.capability].tool_stem
     return {"a": f"{stem}_a", "b": f"{stem}_b"}
 
@@ -58,6 +69,9 @@ def user_prompt(task: dict, instruction: str) -> str:
 
 
 def build_messages(spec: EpisodeSpec, task: dict, instruction: str) -> list:
+    # build - no system text means no system message at all, not a blank one (study a)
     system = system_prompt(spec)
     user = HumanMessage(user_prompt(task, instruction))
     return [SystemMessage(system), user] if system else [user]
+
+# useful functions end

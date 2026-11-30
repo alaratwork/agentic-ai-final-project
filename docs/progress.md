@@ -1,3 +1,12 @@
+<!--
+Alara Hakki - agentic ai
+final project: judging a tool by its cover
+DOCS layer - build log: one entry per phase and per change, with how it was checked
+Does: records what was built, how it was verified, and every deviation from the design
+Does not: explain how to run the harness - the readme and docs/experiment.md do that
+Reasoning: every number in the report has to trace back to a dated, checked change.
+-->
+
 # progress log (fp3 harness)
 
 <!-- one entry per phase: date, phase, what was built, how it was checked, deviations -->
@@ -287,3 +296,11 @@
 - checked: the rendered rich and poor descriptions (all 10), the 40 tasks, the 8 conditions, the answer instruction and the dev, pilot and smoke configs load identically before and after; `python scripts/check_descriptions.py` passes; `pytest -q` → 393 passed.
 - note for reproducibility: the run manifests record a hash of each data file's bytes. the hashes for conditions, tasks, facts and templates in the manifests written before this change no longer match the files byte for byte; the only difference is the removed comment line (world data unchanged), and the content they produce is identical, as checked above.
 - left as they are: the team list in the readme, and the dated change notes naming archit inside alara's files (`base.py`, `forecast.py`, `test_capabilities.py`), which record who changed her files and why.
+
+## 2026-11-30 · readme rewrite and comment headers in alara's style
+- readme cut to an overview, pilot results, quickstart, usage, the condition table and the layout (no course code); everything it used to say moved word for word to `docs/experiment.md` (pushed as d116171).
+- every python file, the dev, pilot and smoke configs, the modelfile, requirements, pytest.ini, .gitignore, .env.example and the docs now open with the header alara used in her earlier project: `Alara Hakki - agentic ai` / `final project: ...` / `<LAYER> layer - <role>` / `Does:` / `Does not:` / `Reasoning:`, with `# imports start/end`, `# useful functions start/end`, `# main function start/end` (and `# tests start/end` in tests) around those parts. functions and tests that had no comment got a `# verb - why` line; existing comments were kept.
+- comments only: for every python file the syntax tree is identical to before and every code line is byte-identical with comments removed (checked by script against HEAD); the three configs load to identical data; the modelfile changed only in its header lines.
+- not touched, because the run manifests hash their bytes: `configs/conditions.yaml`, `data/tasks`, `data/facts`, `data/templates` (and `data/world`, which is json). the pilot manifests still match them exactly. generated results and `docs/reference/` are unchanged too.
+- the dated change notes from the old `updated:` lines in alara's files (`base.py`, `forecast.py`, `test_capabilities.py`) are kept under the new header.
+- checked: `pytest -q` → 393 passed; `python scripts/check_descriptions.py` → passed, 10 descriptions.

@@ -1,8 +1,10 @@
-# file:     requirements.txt
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  pinned dependencies for the harness (python 3.12)
-# updated:  2026-11-29
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# CONFIG layer - pinned dependencies for the harness (python 3.12)
+# Does: pins every direct dependency to the exact version the pilot ran with
+# Does not: pin transitive packages, or install ollama - that is a separate install
+# Reasoning: each run manifest logs these package versions; pinning them here lets a
+#       later run match the pilot's environment exactly.
 
 # agent loop and model clients
 langgraph==1.2.24

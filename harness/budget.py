@@ -1,21 +1,31 @@
-# file:     harness/budget.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  read the provider-reported cost of each reply and stop a run at its budget
-# updated:  2026-11-29
-
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# MODEL layer - reads what each reply cost and stops a paid run at its budget
+# Does: reads the provider-reported cost off every model reply, keeps a
+#       running total per model, and says when a run has to stop
+# Does not: estimate cost from token counts, or count replies served from the
+#       response cache - only money a provider actually reports spending
+# Reasoning: the pilot runs three paid models over openrouter, so an
+#       unattended batch needs a hard ceiling. a paid reply with no cost
+#       field stops the run too, because spend that cannot be seen cannot be
+#       guarded.
+#
 # fp2 4.3: "a budget guard sums provider-reported tokens and cost per model and
 # halts a batch at a set limit". the guard counts only real provider spend:
 # replies served from the response cache are free. it is checked before each
 # episode starts, so a run can pass the limit by at most the episodes running.
 
+# imports start
 from __future__ import annotations
 
 import threading
 from collections import defaultdict
 
 from langchain_core.messages import AIMessage
+# imports end
 
+
+# useful functions start
 
 def message_cost(message: AIMessage, provider: str) -> float | None:
     # cost - what the provider says this reply cost; local models are free.
@@ -45,11 +55,14 @@ class BudgetGuard:
         return guard
 
     def add(self, record: dict) -> None:
+        # add - one finished episode's new spend; the lock is there because
+        # --workers adds records from several threads at once
         with self._lock:
             self.spent[record["model"]] += record.get("cost_new") or 0.0
             self.unknown += record.get("cost_unknown") or 0
 
     def total(self) -> float:
+        # total - all models together, which is what the budget limit is set on
         with self._lock:
             return sum(self.spent.values())
 
@@ -63,3 +76,5 @@ class BudgetGuard:
         if self.limit is not None and total > 0 and total >= self.limit:
             return f"budget reached: ${total:.4f} of ${self.limit:.2f}"
         return None
+
+# useful functions end

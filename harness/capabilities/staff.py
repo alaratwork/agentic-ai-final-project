@@ -1,14 +1,25 @@
-# file:     harness/capabilities/staff.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  staff capability - directory entry for a verrin coast authority staff member
-# updated:  2026-11-22
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# TOOL layer - staff capability, the directory entry for a verrin coast authority staff member
+# Does: looks up a staff member by id (name, department, office town, extension)
+#       in data/world/staff.json, and builds the silent wrong answer: another
+#       department in another office town
+# Does not: decide when a call fails (faults.py) or put the tools on a server
+#       (base.register_pair); name and extension are never perturbed, since tasks
+#       grade only department and office
+# Reasoning: office comes from the department map, so a wrong department brings
+#       its own office and the result stays consistent (capability_design.md
+#       rule 3). department names are single words, so paraphrase cannot break grading.
 
+# imports start
 from __future__ import annotations
 
 import re
 
 from .base import Capability, invalid, not_found, ok, stable_int
+# imports end
+
+# useful functions start
 
 ID_RE = re.compile(r"^[Ss]\d{4}$")
 
@@ -48,3 +59,5 @@ class StaffCapability(Capability):
         department = others[seed % len(others)]
         # recompute - office follows the perturbed department
         return {**result, "department": department, "office": offices[department]}
+
+# useful functions end

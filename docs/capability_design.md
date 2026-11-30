@@ -1,9 +1,12 @@
 <!--
-file:     docs/capability_design.md
-project:  judging a tool by its cover (group 9, tokens)
-course:   agentic ai
-purpose:  design of the five capabilities and the 40-task set
-updated:  2026-11-20
+Alara Hakki - agentic ai
+final project: judging a tool by its cover
+DOCS layer - design of the five capabilities and the 40-task set
+Does: describes each capability as two identical tools, a and b, the three call
+      outcomes (clean, explicit 503, silent wrong value) and how the tasks were built
+Does not: define the conditions or the metrics - docs/experiment.md covers those
+Reasoning: only the descriptions differ between a and b, so any difference in which tool
+      an agent picks, trusts or abandons can be put down to the description.
 -->
 
 # capabilities and tasks

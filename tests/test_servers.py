@@ -1,9 +1,17 @@
-# file:     tests/test_servers.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  the capability server starts over stdio and serves identical a/b tools
-# updated:  2026-11-23
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# TEST layer - the capability servers start over stdio and serve identical a/b tools
+# Does: runs capability servers as subprocesses, the way the agent does, or in-process,
+#       and checks identical a/b schemas, the exact 503, the designed silent
+#       perturbation, fault schedules, description styles and model mistakes
+# Does not: run a model or an episode - the tests call the tools directly
+#       through an mcp client
+# Reasoning: a and b must differ only in description and scheduled faults, or a
+#       first-choice result could come from the tools themselves. model mistakes
+#       must not use up a scheduled outcome, so the same valid calls always see
+#       the same faults (phase 3).
 
+# imports start
 from __future__ import annotations
 
 import asyncio
@@ -20,7 +28,12 @@ from harness.capabilities import CAPABILITIES
 from harness.capabilities.base import EXPLICIT_ERROR
 from harness.descriptions import render
 from harness.servers import build_server, stdio_connection
+# imports end
 
+
+# tests start
+
+# fc01 - fc-01's args; the clean answer has high_c 5.6
 FC01 = {"town": "Brennick", "date": "2026-12-01"}
 
 
@@ -38,6 +51,7 @@ async def _stdio_roundtrip():
 
 
 def test_stdio_server_lists_identical_pair_and_answers():
+    # stdio - the subprocess server lists exactly a and b and answers a clean call correctly
     tools, result = asyncio.run(_stdio_roundtrip())
     by_name = {t.name: t for t in tools}
     assert set(by_name) == {"forecast_lookup_a", "forecast_lookup_b"}
@@ -55,6 +69,7 @@ async def _call_in_memory(decide):
 
 
 def test_explicit_error_reaches_client_verbatim():
+    # explicit - the injected failure reaches the client as a tool error with the exact 503 text
     result = asyncio.run(_call_in_memory(lambda tool: "explicit"))
     assert result.is_error
     assert result.content[0].text == EXPLICIT_ERROR
@@ -65,10 +80,12 @@ def test_model_mistakes_do_not_use_up_scheduled_outcomes():
     seen = []
 
     def counting(tool):
+        # count - note each tool decide() is asked about
         seen.append(tool)
         return "clean"
 
     async def calls():
+        # calls - a bad date, an unknown town, then one valid call
         async with Client(build_server("forecast", decide=counting)) as client:
             await client.call_tool("forecast_lookup_a", {"town": "Brennick", "date": "Dec 1"})
             await client.call_tool("forecast_lookup_a", {"town": "Atlantis", "date": "2026-12-01"})
@@ -90,6 +107,7 @@ async def _stdio_call(fault_args):
 
 
 def test_stdio_server_applies_its_fault_schedule():
+    # schedule - the command-line schedule reaches the subprocess: a fails every call, b is clean
     fault = {"episode_id": "t-1", "flawed_tool": "forecast_lookup_a",
              "flaw_type": "explicit", "mode": "prefilled"}
     a1, a2, b = asyncio.run(_stdio_call(fault))
@@ -98,6 +116,7 @@ def test_stdio_server_applies_its_fault_schedule():
     assert not b.isError and json.loads(b.content[0].text)["high_c"] == 5.6
 
 
+# tasks - read straight from tasks.yaml for one real set of args per capability
 TASKS = yaml.safe_load((Path(__file__).resolve().parents[1] / "data/tasks/tasks.yaml").read_text())["tasks"]
 
 
@@ -116,6 +135,8 @@ async def _stdio_pair(name, a, b, args, flaw_type):
 
 @pytest.mark.parametrize("name", sorted(CAPABILITIES))
 def test_every_capability_server_works_over_stdio(name):
+    # all - each of the five servers gives an identical pair, the exact 503 and the designed
+    # perturbation
     cap = CAPABILITIES[name]()
     args = next(t for t in TASKS if t["capability"] == name)["args"]
     a, b = f"{cap.tool_stem}_a", f"{cap.tool_stem}_b"
@@ -144,13 +165,17 @@ async def _stdio_descriptions(styles):
 
 
 def test_stdio_server_shows_the_requested_styles():
+    # styles - the rich/poor choice reaches the subprocess, so the model sees the manipulation
     shown = asyncio.run(_stdio_descriptions({"a": "poor", "b": "rich"}))
     assert shown["staff_lookup_a"] == render("staff", "poor")
     assert shown["staff_lookup_b"] == render("staff", "rich")
 
 
 def test_silent_outcome_is_ok_but_wrong():
+    # silent - a silent fault says ok and keeps the shape, but the value is not the true 5.6
     result = asyncio.run(_call_in_memory(lambda tool: "silent"))
     payload = json.loads(result.content[0].text)
     assert not result.is_error and payload["status"] == "ok"
     assert payload["high_c"] != 5.6
+
+# tests end

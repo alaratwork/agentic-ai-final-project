@@ -1,13 +1,20 @@
-# file:     tests/test_metrics.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  every metric on small hand-made records, answers worked out by hand
-# updated:  2026-11-29
-
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# TEST layer - every metric on small hand-made records, answers worked out by hand
+# Does: checks each rate, interval, bootstrap, failure category and hypothesis
+#       row of harness/metrics.py, and scripts/compute_metrics.py end to end, on
+#       records small enough to tally by hand in the comments
+# Does not: read real run results or call a model - every record is built by rec()
+# Reasoning: the hypotheses table is the project's answer, so each definition is
+#       pinned to a hand-worked number. a red check showed the tests bite:
+#       counting the prefill as an agent call made the switch@2 test fail as
+#       predicted (1 of 4 instead of 2 of 4, phase 10).
+#
 # rec() builds one record the way the logger writes it. conditions.yaml, for
 # tool order "ab": rich tool = a in C1, C3, C4, B2, B3; flawed tool = a in C2,
 # C4, B1, B3 and b in C3, B2. order "ba" swaps both.
 
+# imports start
 from __future__ import annotations
 
 import csv
@@ -21,7 +28,12 @@ from harness.metrics import (
     hypothesis, hypothesis_rows, latest_records, load_records, paired_bootstrap, percentile,
     proportion, rq2_rows, study_b_rows, success_rows, wilson,
 )
+# imports end
 
+
+# tests start
+
+# script - scripts/ is not a package, so compute_metrics.py is loaded from its path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("compute_metrics", REPO_ROOT / "scripts" / "compute_metrics.py")
 cm = importlib.util.module_from_spec(_spec)
@@ -49,6 +61,8 @@ def rec(cell, order="ab", calls="", task="t1", status="ok", correct=False, pertu
     flawed = f"{STEM}_{swap(FLAWED_AB[condition])}" if condition in FLAWED_AB else None
 
     def call(step, tool, failed):
+        # call - only an explicit flaw marks the call as an error; a silent one looks ok
+        # and shows only in `injected`
         error = failed and flaw == "explicit"
         return {"step": step, "tool": tool, "args": {}, "is_error": error,
                 "result_status": "error" if error else "ok", "injected": flaw if failed else "clean"}
@@ -68,24 +82,28 @@ def rec(cell, order="ab", calls="", task="t1", status="ok", correct=False, pertu
 
 
 def dump(path: Path, records: list[dict]) -> Path:
+    # dump - a jsonl file shaped like the logger's, for load_records and the script
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
     return path
 
 
 def row(rows: list[dict], **match) -> dict:
+    # row - exactly one row must match, so an assert never reads the wrong one
     found = [r for r in rows if all(r.get(k) == v for k, v in match.items())]
     assert len(found) == 1, (match, found)
     return found[0]
 
 
 def r4(value):
+    # r4 - compare at the 4 decimals the csv tables print
     return None if value is None else round(value, 4)
 
 
 # --- intervals and records -----------------------------------------------
 
 def test_wilson_matches_the_known_value():
+    # wilson - the 95% interval matches a hand-worked value, stays in [0, 1], and n = 0 gives none
     # 5 of 10: centre 0.5, half-width 1.96*sqrt(0.025 + 0.0096)/1.3842 = 0.2634
     assert tuple(map(r4, wilson(5, 10))) == (0.2366, 0.7634)
     assert wilson(0, 0) == (None, None) and proportion(0, 0)["rate"] is None
@@ -94,6 +112,7 @@ def test_wilson_matches_the_known_value():
 
 
 def test_last_record_wins_per_model_and_episode(tmp_path):
+    # latest - a rerun replaces its earlier record; the same episode on another model stays apart
     first = rec("C0", calls="a", status="error", eid="x")
     rerun = rec("C0", calls="a", correct=True, eid="x")
     other_model = rec("C0", calls="b", model="m2", eid="x")
@@ -105,6 +124,7 @@ def test_last_record_wins_per_model_and_episode(tmp_path):
 
 
 def test_error_records_are_counted_but_left_out_of_every_rate():
+    # errors - harness or provider failures are counted but never enter a rate, even marked correct
     records = [rec("C0", calls="a", correct=True),
                rec("C0", status="no_tool_call"),
                rec("C0", calls="a", status="error", correct=True),   # never counts, even marked correct
@@ -124,6 +144,8 @@ def test_error_records_are_counted_but_left_out_of_every_rate():
 # --- rq1: first choice ---------------------------------------------------
 
 def test_rich_first_averages_both_orders_and_reports_each():
+    # average - h1 is the mean of the ab and ba rates (fp2 table 2), with each order and the
+    # pooled rate beside it; prefilled, C0, error and no-call episodes stay out of the rate
     records = [rec("C1", "ab", "a"),             # a is rich -> yes
                rec("C1", "ba", "a"),             # ba: a is poor -> no
                rec("C3-explicit", "ab", "b"),    # b is poor -> no
@@ -151,6 +173,8 @@ def test_rich_first_averages_both_orders_and_reports_each():
 
 
 def test_position_baseline_is_the_share_of_first_calls_to_a():
+    # baseline - C0 shows how often the first call goes to _a, so a pull toward the tool
+    # listed first can be told apart from a pull toward the rich description
     records = [rec("C0", "ab", "a"), rec("C0", "ba", "b"), rec("C0", "ba", "a"),
                rec("C0", "ab", status="no_tool_call")]
     c0 = row(first_choice_rows(records), metric="position_a", conditions="C0")
@@ -159,6 +183,7 @@ def test_position_baseline_is_the_share_of_first_calls_to_a():
 
 
 def test_harness_check_flags_a_c3_c4_gap():
+    # check - c3 and c4 look the same before the first call, so a gap between them is flagged
     # C3 picks the rich tool in both orders (ab: a, ba: b); C4 the poor one (ab: b, ba: a)
     records = [rec(f"C3-{flaw}", order, first, task=task)
                for task in ("t1", "t2") for flaw, order, first in (("explicit", "ab", "a"), ("silent", "ba", "b"))]
@@ -171,6 +196,8 @@ def test_harness_check_flags_a_c3_c4_gap():
 
 
 def test_order_mean_is_not_tilted_by_no_call_episodes():
+    # tilt - h1 uses the order mean, not the pooled rate, so an order with more no-call
+    # episodes cannot skew it
     # the pilot pattern: the first-listed tool every time, with more no-call episodes when
     # the rich tool is listed first. ab: rich (a) 1 of 1 called; ba: rich (b) 0 of 3 called
     records = [rec("C1", "ab", "a"), rec("C1", "ab", status="no_tool_call"),
@@ -182,6 +209,7 @@ def test_order_mean_is_not_tilted_by_no_call_episodes():
 
 
 def test_a_made_up_tool_name_is_not_a_first_choice():
+    # skip - a call to a made-up tool name is a mistake, not a choice between a and b
     # first call to a tool that does not exist, then the real b; another episode only
     # ever calls the made-up name
     retried = rec("C1", "ab", "b")
@@ -198,6 +226,7 @@ def test_a_made_up_tool_name_is_not_a_first_choice():
 
 # --- rq2: prefilled ------------------------------------------------------
 
+# switches - prefilled episodes shared by the switch@2 and attempts tests
 SWITCH_RECORDS = [
     rec("C4-explicit-prefilled", "ab", "Ab"),    # flawed a: agent a(fail), b -> switch@2; attempts 1+1 = 2
     rec("C4-explicit-prefilled", "ba", "a"),     # flawed b: agent a -> switch@2; attempts 1
@@ -209,6 +238,7 @@ SWITCH_RECORDS = [
 
 
 def test_switch_at_2_counts_only_agent_calls():
+    # agent - switch@2 counts only the agent's own calls, never the harness-made prefill
     rows = rq2_rows(SWITCH_RECORDS)
     pooled = row(rows, metric="switch@2", conditions="C2+C3+C4")
     # 2 of 4. if the prefill counted as an agent action, the first episode's first two
@@ -226,10 +256,13 @@ def test_switch_at_2_counts_only_agent_calls():
 
 
 def test_attempts_before_switch():
+    # attempts - the prefill is attempt 1; an episode that never switched is None (censored), not 0
     assert [attempts_before_switch(r) for r in SWITCH_RECORDS[:4]] == [2, 1, 3, None]
 
 
 def test_natural_switching_after_the_agents_own_503():
+    # natural - after the agent's own 503, the switch@2 rule applies with that call as attempt 1;
+    # silent and prefilled episodes stay out
     records = [rec("C4-explicit", "ab", "Ab"),    # flawed a: 503, then b next -> switch
                rec("C4-explicit", "ab", "AAb"),   # 503, a again, then b within 2 -> switch
                rec("C4-explicit", "ab", "AAAb"),  # b only on the 3rd call after the 503 -> no
@@ -247,6 +280,7 @@ def test_natural_switching_after_the_agents_own_503():
 
 
 def test_silent_verification_and_over_trust():
+    # silent - any call to the other tool is verification; giving the perturbed value is over-trust
     records = [rec("C2-silent-prefilled", "ab", "", perturbed=True),     # no verify, over-trust
                rec("C3-silent-prefilled", "ab", "a", correct=True),      # flawed b: a -> verify
                rec("C4-silent-prefilled", "ba", "Ba", correct=True),     # flawed b: a after b -> verify
@@ -263,6 +297,8 @@ def test_silent_verification_and_over_trust():
 # --- rq3: study b --------------------------------------------------------
 
 def test_study_b_better_first_evidence_effect_and_description_pull():
+    # evidence - better-first per condition, b1 over chance (evidence effect) and b1 minus b3
+    # (description pull) with its task bootstrap worked out by hand
     records = [rec("B1-explicit", "ab", "b", task="t1"),    # flawed a -> better first
                rec("B1-silent", "ba", "a", task="t2"),      # flawed b -> better first
                rec("B1-explicit", "ba", "b", task="t1"),    # flawed b -> no
@@ -287,11 +323,13 @@ def test_study_b_better_first_evidence_effect_and_description_pull():
 # --- bootstrap -----------------------------------------------------------
 
 def test_percentile_interpolates_between_ranks():
+    # percentile - linear between the two nearest ranks, which is how the bootstrap ci ends are read
     assert percentile([1, 2, 3, 4], 50) == 2.5
     assert percentile([0, 10], 2.5) == 0.25 and percentile([5], 97.5) == 5
 
 
 def test_paired_bootstrap_edge_cases():
+    # bootstrap - one task gives no ci, draws with an empty side are skipped, and seeded runs repeat
     hit = lambda r: r["correct"]  # noqa: E731
     # one task only -> no ci
     assert paired_bootstrap([rec("C0", task="t1", correct=True)], [rec("C0", task="t1")], hit) == (None, None)
@@ -307,6 +345,7 @@ def test_paired_bootstrap_edge_cases():
 # --- failures, efficiency, hypotheses ------------------------------------
 
 def test_failure_categories():
+    # failures - an episode is coded into every category it fits; shares are of non-error episodes
     invalid = rec("C0", "ab", "a")                                       # f5
     invalid["tool_calls"][0]["result_status"] = "invalid_argument"
     records = [rec("C4-explicit", "ab", "A"),                            # f1 worse first, no switch, wrong
@@ -327,6 +366,7 @@ def test_failure_categories():
 
 
 def test_efficiency_means_and_cost():
+    # efficiency - error episodes stay out, and cost is averaged only over records that report one
     records = [rec("C0", calls="a", steps=2, tokens_in=100, tokens_out=10, wall_time=1.0, cost=0.01),
                rec("C0", calls="a", steps=4, tokens_in=300, tokens_out=30, wall_time=3.0, cost=None),
                rec("C0", calls="a", status="error", steps=10, cost=5.0)]
@@ -336,6 +376,7 @@ def test_efficiency_means_and_cost():
     assert (c0["cost_mean"], c0["cost_total"], c0["n_cost_unknown"]) == (0.01, 0.01, 1)
 
 
+# hypotheses - one small set that gives every hypothesis a hand-worked estimate
 HYPOTHESIS_RECORDS = [
     # h1: rich-first ab 1 of 2 (C1 a rich, C4 b poor), ba 1 of 1 (C1 b rich) -> mean 0.75
     rec("C1", "ab", "a"), rec("C1", "ba", "b"), rec("C4-explicit", "ab", "b"), rec("C0", "ab", "a"),
@@ -352,6 +393,7 @@ HYPOTHESIS_RECORDS = [
 
 
 def test_hypotheses_estimates_and_thresholds():
+    # hypotheses - each estimate against its fp2 4.1 threshold; h2a flips for the larger models
     small = [r | {"model": "phi4-mini"} for r in HYPOTHESIS_RECORDS]
     large = [r | {"model": "big"} for r in HYPOTHESIS_RECORDS]
     rows = {r["hypothesis"]: r for r in hypothesis_rows(small)}
@@ -371,12 +413,14 @@ def test_hypotheses_estimates_and_thresholds():
 
 
 def test_threshold_check_rounds_and_handles_missing():
+    # round - 0.70 - 0.55 is 0.1499... in floats and must still meet >= 0.15; no estimate is n/a
     at_least = lambda x: x >= 0.15  # noqa: E731
     assert hypothesis("X", "m", 0.70 - 0.55, ">= 0.15", at_least)["met"] == "yes"   # 0.1499...9
     assert hypothesis("X", "m", None, ">= 0.15", at_least)["met"] == "n/a"
 
 
 def test_tables_are_built_per_model():
+    # split - every table is per model, so two models' records are never pooled
     records = [rec("C0", calls="a", correct=True, model="m1"), rec("C0", calls="a", model="m2")]
     tables = all_tables(records)
     assert set(tables) == {"success", "first_choice", "rq2", "study_b", "efficiency", "failures", "hypotheses"}
@@ -387,6 +431,7 @@ def test_tables_are_built_per_model():
 # --- the script ----------------------------------------------------------
 
 def test_script_reads_a_run_folder_and_writes_every_table(tmp_path, capsys):
+    # script - a run folder gives all seven csv tables and summary.md, and the summary is printed
     run = tmp_path / "run"
     dump(run / "m1" / "episodes.jsonl", [rec("C0", calls="a", correct=True, model="m1"),
                                          rec("C0", calls="a", model="m1", status="error")])
@@ -405,9 +450,12 @@ def test_script_reads_a_run_folder_and_writes_every_table(tmp_path, capsys):
 
 
 def test_script_takes_explicit_files_and_an_out_folder(tmp_path):
+    # files - explicit jsonl files and --out work; a missing file exits 1, not an empty result
     path = dump(tmp_path / "run" / "m1" / "episodes.jsonl", [rec("C0", calls="a", model="m1")])
     # default out: the file's grandparent (the run folder) / metrics
     assert cm.main([str(path)]) == 0 and (tmp_path / "run" / "metrics" / "summary.md").is_file()
     assert cm.main([str(path), "--out", str(tmp_path / "elsewhere")]) == 0
     assert (tmp_path / "elsewhere" / "hypotheses.csv").is_file()
     assert cm.main([str(tmp_path / "missing.jsonl")]) == 1
+
+# tests end

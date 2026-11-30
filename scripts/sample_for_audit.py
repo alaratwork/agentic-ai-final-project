@@ -1,9 +1,17 @@
-# file:     scripts/sample_for_audit.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  sample graded episodes for a human audit of the grader, then score the agreement
-# updated:  2026-11-29
-
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# SCRIPT layer - samples graded episodes for a blind human audit of the grader, then scores it
+# Does: draws a fixed-seed sample of logged episodes (crashes left out), split evenly across
+#       models and between graded correct and wrong, writes a blind labeling sheet with trace
+#       pages and a separate grader key, and after labeling reports agreement and kappa
+# Does not: grade anything - the verdicts come from the logged records - or draw the trace
+#       pages itself (view_trace.render_trace does, with blind=True); it never overwrites a
+#       sheet that already holds human labels
+# Reasoning: fp3 asks to check the measure against human labels on at least 20 examples, and
+#       the grader is rule-based, so the audit checks the grader. the first version put the
+#       verdict in the sheet, which could bias the labeler, so it moved to audit_key.csv.
+#       the pilot audit scored 20/20 agreement, cohen's kappa 1.00.
+#
 # usage:
 #   python scripts/sample_for_audit.py results/pilot --n 20 --seed 0   # write the sample
 #   python scripts/sample_for_audit.py results/pilot --score           # after labeling
@@ -20,6 +28,7 @@
 # score: joins the filled human_correct column with the key's grader_correct
 # and reports agreement, cohen's kappa and every disagreement.
 
+# imports start
 from __future__ import annotations
 
 import argparse
@@ -35,6 +44,10 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 from harness.logger import read_records  # noqa: E402
 from view_trace import render_trace, user_message  # noqa: E402
+# imports end
+
+
+# useful functions start
 
 # columns - the labeler's sheet (blind) and the grader's key, joined on model + episode
 COLUMNS = ("model", "episode_id", "task_id", "cell", "question", "final_text", "expected",
@@ -62,6 +75,7 @@ def load_run(run_dir: Path) -> list[dict]:
 
 
 def yes_no(value: bool) -> str:
+    # label - the key uses the same words a labeler types, so parse_label reads both
     return "yes" if value else "no"
 
 
@@ -134,6 +148,7 @@ def audit_row(record: dict, trace: str) -> tuple[dict, dict]:
 
 
 def write_csv(path: Path, columns: tuple, rows: list[dict]) -> None:
+    # write - newline="" leaves line endings to the csv module (no blank rows on windows)
     with Path(path).open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=columns)
         writer.writeheader()
@@ -147,6 +162,7 @@ def read_rows(path: Path) -> list[dict]:
 
 
 def has_labels(path: Path) -> bool:
+    # guard - one filled human_correct cell is enough to refuse a resample, so no label is lost
     return path.exists() and any((row.get("human_correct") or "").strip() for row in read_rows(path))
 
 
@@ -228,8 +244,14 @@ def score(run_dir: Path) -> str:
     (audit_dir / "audit_agreement.txt").write_text(report, encoding="utf-8")
     return report
 
+# useful functions end
+
+
+# main function start
 
 def main(argv: list[str] | None = None) -> None:
+    # cli - --score reads the labels; otherwise draw the sample and print how many rows of
+    # each model and grade it holds. a known problem exits with one line, not a traceback
     parser = argparse.ArgumentParser(description="sample episodes for a grader audit, or score it")
     parser.add_argument("run_dir", type=Path, help="a results/<run> folder")
     parser.add_argument("--n", type=int, default=20, help="episodes to sample (default 20)")
@@ -256,3 +278,5 @@ def main(argv: list[str] | None = None) -> None:
 
 if __name__ == "__main__":
     main()
+
+# main function end

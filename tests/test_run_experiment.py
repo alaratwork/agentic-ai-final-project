@@ -1,11 +1,18 @@
-# file:     tests/test_run_experiment.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  the runner resumes, retries errors, replays from cache, guards the budget, runs in parallel
-# updated:  2026-11-29
-
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# TEST layer - the runner resumes, retries, replays from cache, guards the budget, runs in parallel
+# Does: runs small configs through run_experiment.run_config and checks records and manifests,
+#       resume, --retry-errors, --rerun, --models, cache replay, the budget stop, workers,
+#       and which timeouts and cut-off replies count as errors
+# Does not: call a real model or provider - replies come from tests/fakes.py and costs are
+#       set by hand - or write outside tmp_path
+# Reasoning: a wrong resume or retry rule loses records or pays for episodes twice.
+#       mutation checks (a resume that forgets the log, the old error-only retry rule,
+#       --rerun ignored) each made a test here fail.
+#
 # small configs over the real stdio servers, with a scripted fake model
 
+# imports start
 from __future__ import annotations
 
 import importlib.util
@@ -18,18 +25,25 @@ from harness.capabilities import CAPABILITIES
 from harness.episodes import load_tasks
 from harness.logger import read_records, write_record
 from tests.fakes import BrokenModel, ScriptedModel
+# imports end
+
+
+# useful functions start
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+# load - scripts/ is not a package, so run_experiment is loaded by its path
 _spec = importlib.util.spec_from_file_location("run_experiment", REPO_ROOT / "scripts" / "run_experiment.py")
 rx = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rx)
 
+# right - fc-01's correct FINAL line, computed from the capability, never typed in
 TASK = load_tasks()["fc-01"]
 CAP = CAPABILITIES["forecast"]()
 RIGHT = f"FINAL: {CAP.answer(CAP.lookup(**TASK['args']), TASK['field'])}"
 
 
 def _config(**overrides) -> dict:
+    # config - one model, one task, two cells, one order: 2 episodes; overrides replace keys
     return {"name": "t", "models": ["phi4-mini"], "tasks": ["fc-01"],
             "cells": ["C0", "C4-explicit-prefilled"], "tool_orders": ["ab"], "reps": 1} | overrides
 
@@ -45,16 +59,23 @@ def _factory(provider="ollama", cost=None, broken_cell=None):
 
 
 def _run(tmp_path, config=None, **kwargs):
+    # run - results and cache under tmp_path, log silenced, the scripted model by default
     kwargs.setdefault("model_factory", _factory())
     return rx.run_config(config or _config(), results=tmp_path / "results", cache=tmp_path / "cache",
                          log=lambda *a: None, **kwargs)
 
 
 def _file(tmp_path, model="phi4-mini", run="t") -> Path:
+    # file - where run_config writes this model's records
     return tmp_path / "results" / run / model / "episodes.jsonl"
 
+# useful functions end
+
+
+# tests start
 
 def test_first_run_writes_every_record_and_a_manifest(tmp_path):
+    # first - both episodes logged ok under the run name, and one manifest line saying what ran
     summary = _run(tmp_path)
     assert (summary["ran"], summary["skipped"]) == (2, 0)
     records = read_records(_file(tmp_path))
@@ -71,6 +92,7 @@ def test_first_run_writes_every_record_and_a_manifest(tmp_path):
 
 
 def test_rerun_skips_everything_already_logged(tmp_path):
+    # resume - the same command again runs nothing and duplicates no record
     _run(tmp_path)
     again = _run(tmp_path)
     assert (again["ran"], again["skipped"]) == (0, 2)
@@ -101,6 +123,7 @@ def test_manifest_logs_the_config_path_without_the_local_folder(tmp_path):
 
 
 def test_models_flag_picks_a_subset_and_rejects_others():
+    # subset - --models may only narrow the config; an unknown or empty list fails loudly
     config = _config(models=["phi4-mini", "gpt-oss-20b"], budget_usd=1.0)
     assert rx.select_models(config, "gpt-oss-20b")["models"] == ["gpt-oss-20b"]
     # "all" in the config means every known model
@@ -112,6 +135,7 @@ def test_models_flag_picks_a_subset_and_rejects_others():
 
 
 def test_retry_errors_reruns_only_the_errored_episode(tmp_path):
+    # retry - an error stays until --retry-errors, which reruns only it and appends the new record
     first = _run(tmp_path, model_factory=_factory(broken_cell="C0"))
     assert first["models"]["phi4-mini"]["status"] == {"error": 1, "ok": 1}
     assert _run(tmp_path)["ran"] == 0                       # errors are kept unless asked
@@ -122,6 +146,7 @@ def test_retry_errors_reruns_only_the_errored_episode(tmp_path):
 
 
 def test_a_fresh_results_folder_replays_from_the_cache(tmp_path):
+    # replay - a new run name over the same cache asks the model nothing, so a replay is free
     _run(tmp_path)
     replay = rx.run_config(_config(name="t2"), results=tmp_path / "results", cache=tmp_path / "cache",
                            model_factory=_factory(), log=lambda *a: None)
@@ -131,6 +156,7 @@ def test_a_fresh_results_folder_replays_from_the_cache(tmp_path):
 
 
 def test_one_file_per_model(tmp_path, monkeypatch):
+    # split - two models in one run write two separate files, two records each
     monkeypatch.setitem(episodes.MODELS, "other-model", {"backend": "ollama", "model": "x"})
     _run(tmp_path, _config(models=["phi4-mini", "other-model"]))
     assert len(read_records(_file(tmp_path))) == 2
@@ -138,6 +164,7 @@ def test_one_file_per_model(tmp_path, monkeypatch):
 
 
 def test_paid_model_needs_a_budget(tmp_path, monkeypatch):
+    # budget - a paid model with no budget_usd is refused before any episode runs
     monkeypatch.setitem(episodes.MODELS, "paid-x", {"backend": "openrouter", "model": "x"})
     with pytest.raises(ValueError, match="budget_usd is required"):
         _run(tmp_path, _config(models=["paid-x"]))
@@ -156,6 +183,7 @@ def test_budget_guard_stops_the_run(tmp_path, monkeypatch):
 
 
 def test_paid_reply_without_a_cost_stops_the_run(tmp_path, monkeypatch):
+    # unknown - a paid reply with no cost stops the run after one episode, even under $5
     monkeypatch.setitem(episodes.MODELS, "paid-x", {"backend": "openrouter", "model": "x"})
     summary = _run(tmp_path, _config(models=["paid-x"], budget_usd=5.0),
                    model_factory=_factory(provider="openrouter"))
@@ -163,6 +191,7 @@ def test_paid_reply_without_a_cost_stops_the_run(tmp_path, monkeypatch):
 
 
 def test_two_workers_give_the_same_records_as_one(tmp_path):
+    # workers - threads change the order records are written in, not what they hold
     config = _config(cells=["C0", "C1", "C3-explicit", "C4-explicit-prefilled"], tool_orders=["ab", "ba"])
     serial = _run(tmp_path / "one", config, workers=1)
     parallel = _run(tmp_path / "two", config, workers=2)
@@ -200,12 +229,15 @@ def test_a_request_that_never_replies_is_an_error(tmp_path):
 
 
 def test_a_reply_cut_off_by_the_provider_makes_the_episode_an_error(tmp_path):
+    # cutoff - a reply ending with finish_reason "error" makes the episode an error that
+    # --retry-errors reruns; "stop" is a normal ok episode
     from harness.cache import ResponseCache
     from harness.episodes import spec_for
     from harness.runner import run_spec
     spec = spec_for("fc-01", "C0")
 
     def model(reason):
+        # model - the usual script, every reply ending with the given finish_reason
         return ScriptedModel(calls=[("forecast_lookup_a", TASK["args"])], answer=RIGHT,
                              response_metadata={"finish_reason": reason})
     cut = run_spec(spec, model=model("error"), store=ResponseCache(tmp_path / "a"))
@@ -216,6 +248,8 @@ def test_a_reply_cut_off_by_the_provider_makes_the_episode_an_error(tmp_path):
 
 
 def test_rerun_runs_named_episodes_again_and_rejects_unknown_ids(tmp_path):
+    # rerun - a named id runs again even when its last record is ok; an unknown id is an
+    # error, not a silent no-op
     _run(tmp_path)
     first = {r["cell"]: r for r in read_records(_file(tmp_path))}
     again = _run(tmp_path, rerun={first["C0"]["episode_id"]})
@@ -225,6 +259,8 @@ def test_rerun_runs_named_episodes_again_and_rejects_unknown_ids(tmp_path):
 
 
 def test_retry_errors_reruns_a_stuck_timeout_but_not_a_real_one(tmp_path):
+    # stuck - an old timeout with no model reply is rerun by --retry-errors; one after the
+    # model replied is model behavior and stays
     _run(tmp_path)
     first = {r["cell"]: r for r in read_records(_file(tmp_path))}
     # records as logged before the fix: a timeout with no model reply (stuck), and a
@@ -238,7 +274,11 @@ def test_retry_errors_reruns_a_stuck_timeout_but_not_a_real_one(tmp_path):
 
 
 def test_every_ollama_reply_is_capped():
+    # cap - one uncapped phi-4-mini reply ran 9+ minutes and stalled the dev run; the
+    # sampling settings and the passed-in seed are checked too
     from harness.models import MAX_OUTPUT_TOKENS, MODELS, ollama_kwargs
     kwargs = ollama_kwargs(MODELS["phi4-mini"], seed=3)
     assert kwargs["num_predict"] == MAX_OUTPUT_TOKENS == 1024
     assert (kwargs["temperature"], kwargs["top_p"], kwargs["seed"]) == (0.5, 1.0, 3)
+
+# tests end

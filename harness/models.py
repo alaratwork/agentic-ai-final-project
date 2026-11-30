@@ -1,9 +1,17 @@
-# file:     harness/models.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  build a langchain chat model by short name (ollama or openrouter), with fixed settings
-# updated:  2026-11-29
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# MODEL layer - builds a chat model by short name (ollama or openrouter), with fixed settings
+# Does: maps each short name to its backend, model id, snapshot, pinned provider and
+#       reasoning effort; builds the chat model with the fixed decoding, output cap, seed,
+#       timeout and retries; and says what the log records about each model
+# Does not: cache replies or count spend - cache.py and budget.py wrap the model it
+#       builds - and never prints or logs the openrouter key
+# Reasoning: decoding is held fixed across every condition and model (fp2 4.2), and each
+#       paid model is pinned to one provider with no fallbacks, so serving cannot change
+#       between cells. the model list lives here, next to the code that builds each model,
+#       not in a config file, and every record logs the settings actually used.
 
+# imports start
 from __future__ import annotations
 
 import os
@@ -12,6 +20,10 @@ from pathlib import Path
 from langchain_core.language_models import BaseChatModel
 from langchain_ollama import ChatOllama
 from langchain_openai import ChatOpenAI
+# imports end
+
+
+# useful functions start
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
@@ -59,6 +71,8 @@ class OpenRouterChat(ChatOpenAI):
     which says which upstream served the reply (chatopenai drops it)."""
 
     def _create_chat_result(self, response, generation_info=None):
+        # keep - the upstream name goes into response_metadata, where the logger reads it
+        # as returned_provider, so every record shows whether the pin held
         result = super()._create_chat_result(response, generation_info)
         data = response if isinstance(response, dict) else response.model_dump()
         for generation in result.generations:
@@ -145,3 +159,5 @@ def get_chat_model(name: str, seed: int = 0) -> BaseChatModel:
     if spec["backend"] == "openrouter":
         return OpenRouterChat(**openrouter_kwargs(spec, seed), api_key=openrouter_key())
     raise ValueError(f"unsupported backend '{spec['backend']}' for '{name}'")
+
+# useful functions end

@@ -1,9 +1,17 @@
-# file:     harness/servers.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  one fastmcp server per capability, exposing tools a and b over stdio
-# updated:  2026-11-23
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# TOOL layer - one fastmcp server per capability, exposing tools a and b over stdio
+# Does: builds the server for one capability with its a/b pair, each tool's
+#       description style and the episode's fault schedule, and gives the stdio
+#       spec a client uses to start it as `python -m harness.servers`
+# Does not: pick tools or run the agent (agent.py), schedule failures
+#       (faults.py) or write descriptions (descriptions.py); it never prints,
+#       because stdout carries the mcp protocol
+# Reasoning: the server is its own process, so the schedule and styles travel as
+#       command-line flags and the server rebuilds the same schedule the runner
+#       later replays. its logs are muted since the client logs every call.
 
+# imports start
 from __future__ import annotations
 
 import argparse
@@ -16,6 +24,9 @@ from harness.capabilities import CAPABILITIES
 from harness.capabilities.base import Outcome, register_pair
 from harness.descriptions import EQUAL, STYLES, describe_pair
 from harness.faults import FLAW_TYPES, MODES, FaultSchedule
+# imports end
+
+# useful functions start
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -56,8 +67,13 @@ def stdio_connection(capability: str, fault: dict | None = None,
         "env": {"FASTMCP_LOG_LEVEL": "CRITICAL"},
     }
 
+# useful functions end
+
+
+# main function start
 
 def main(argv: list[str] | None = None) -> None:
+    # run - the subprocess entry point; with only --capability, a clean poor/poor pair
     parser = argparse.ArgumentParser(description="serve one capability's a/b tools over stdio")
     parser.add_argument("--capability", required=True, choices=sorted(CAPABILITIES))
     # fault - the episode's schedule; no flawed tool means every call is clean
@@ -77,3 +93,5 @@ def main(argv: list[str] | None = None) -> None:
 
 if __name__ == "__main__":
     main()
+
+# main function end

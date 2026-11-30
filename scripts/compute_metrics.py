@@ -1,9 +1,16 @@
-# file:     scripts/compute_metrics.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  read a run's episode records and write the metric csvs plus a readable summary
-# updated:  2026-11-29
-
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# SCRIPT layer - reads a run's episode records, writes the metric csvs and a readable summary
+# Does: takes a run folder or jsonl files, keeps the last record per model and episode,
+#       writes one csv per metric table plus summary.md, and prints the summary
+# Does not: compute any metric - every number comes from harness/metrics.py; it only
+#       finds the files, picks rows out and formats them
+# Reasoning: finding and writing files lives here, so each metric stays a pure function
+#       that tests feed hand-made records; tests/test_metrics.py runs this script on a
+#       run folder, on a file and on a missing file. one csv can hold rows of different
+#       shapes (first_choice.csv mixes rich-first, position and harness-check rows), so
+#       columns come in first-seen order and a missing key is left blank.
+#
 # usage:
 #   python scripts/compute_metrics.py results/dev
 #   python scripts/compute_metrics.py results/pilot/phi4-mini/episodes.jsonl --out /tmp/m
@@ -13,6 +20,7 @@
 # explicit files the run folder is the file's grandparent). the metrics
 # themselves live in harness/metrics.py.
 
+# imports start
 from __future__ import annotations
 
 import argparse
@@ -27,7 +35,10 @@ sys.path.insert(0, str(REPO_ROOT))
 from harness.metrics import (  # noqa: E402
     PILOT_NOTE, STATUSES, all_tables, fmt, latest_records, load_records,
 )
+# imports end
 
+
+# useful functions start
 
 # --- inputs and outputs --------------------------------------------------
 
@@ -57,16 +68,19 @@ def write_csv(path: Path, rows: list[dict]) -> None:
 # --- summary -------------------------------------------------------------
 
 def rows_for(table: list[dict], model: str, **match) -> list[dict]:
+    # rows - one model's rows of a table, only those matching every key=value given
     return [r for r in table if r["model"] == model and all(r.get(k) == v for k, v in match.items())]
 
 
 def ci(row: dict) -> str:
+    # ci - "low to high", or n/a when none could be computed (n = 0, or too few tasks to bootstrap)
     if row["ci_low"] is None:
         return "n/a"
     return f"{fmt(row['ci_low'])} to {fmt(row['ci_high'])}"
 
 
 def num(value: float | None, digits: int) -> str:
+    # num - fixed decimals for the summary text; n/a for a missing value
     return "n/a" if value is None else f"{value:.{digits}f}"
 
 
@@ -107,6 +121,7 @@ def model_summary(model: str, tables: dict[str, list[dict]]) -> list[str]:
 
 
 def summary_text(tables: dict[str, list[dict]], records: list[dict], files: list[Path]) -> str:
+    # summary - what was read and the error rule up front, then one section per model
     lines = ["# metrics summary", "",
              f"{len(records)} episodes (last record per model and episode) from {len(files)} file(s). "
              'records with status "error" are counted but left out of every rate.',
@@ -119,13 +134,19 @@ def summary_text(tables: dict[str, list[dict]], records: list[dict], files: list
 # --- main ----------------------------------------------------------------
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
+    # args - argv is a list so tests can call main() without a command line
     p = argparse.ArgumentParser(description="compute the study metrics from episode records")
     p.add_argument("inputs", nargs="+", help="a run folder (reads <model>/episodes.jsonl) or jsonl files")
     p.add_argument("--out", help="output folder (default: <run folder>/metrics)")
     return p.parse_args(argv)
 
+# useful functions end
+
+
+# main function start
 
 def main(argv: list[str] | None = None) -> int:
+    # main - 1 on missing or empty input, so a wrong path fails instead of writing empty csvs
     args = parse_args(argv)
     files = find_files(args.inputs)
     missing = [f for f in files if not f.is_file()]
@@ -150,3 +171,5 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+# main function end

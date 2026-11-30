@@ -1,14 +1,25 @@
-# file:     harness/capabilities/ferry.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  ferry capability - first sailing of the day on a directional route
-# updated:  2026-11-22
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# TOOL layer - ferry capability, the first sailing of the day on a directional route
+# Does: looks up a route's first sailing on a date (departs, arrives, crossing
+#       time) in data/world/ferry.json, and builds the silent wrong answer: the
+#       departure moved 20 to 50 minutes, the arrival recomputed from it
+# Does not: decide when a call fails (faults.py) or put the tools on a server
+#       (base.register_pair); a malformed route or date is a model mistake, not a fault
+# Reasoning: a silent error must look right on its own, so the crossing time
+#       stays fixed and the arrival follows the moved departure
+#       (capability_design.md rule 3). direction matters: BRN-KLS and KLS-BRN
+#       are separate rows in the world data.
 
+# imports start
 from __future__ import annotations
 
 import re
 
 from .base import Capability, invalid, not_found, ok, stable_int
+# imports end
+
+# useful functions start
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 ROUTE_RE = re.compile(r"^[A-Za-z]{3}-[A-Za-z]{3}$")
@@ -19,11 +30,13 @@ PLAUSIBLE = (5 * 60, 10 * 60)  # perturbed departures stay within 05:00 to 10:00
 
 
 def to_minutes(clock: str) -> int:
+    # convert - "HH:MM" to minutes after midnight, so a shift is plain integer math
     hours, minutes = clock.split(":")
     return int(hours) * 60 + int(minutes)
 
 
 def to_clock(minutes: int) -> str:
+    # format - back to "HH:MM"; the modulo keeps any total a valid time of day
     minutes %= 24 * 60
     return f"{minutes // 60:02d}:{minutes % 60:02d}"
 
@@ -69,3 +82,5 @@ class FerryCapability(Capability):
         # recompute - arrival follows the perturbed departure; crossing time unchanged
         return {**result, "departs": to_clock(departs),
                 "arrives": to_clock(departs + result["duration_min"])}
+
+# useful functions end

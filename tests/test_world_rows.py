@@ -1,9 +1,17 @@
-# file:     tests/test_world_rows.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  every world row (not just task rows) perturbs silently, plausibly and case-blind
-# updated:  2026-11-22
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# TEST layer - every world row perturbs silently, plausibly and case-blind
+# Does: runs check_perturbation on every world row and graded field of all five
+#       capabilities (1,210 checks), and checks that case never changes an
+#       answer, that perturbations stay plausible, and that model mistakes are
+#       not faults
+# Does not: start a server - capabilities are called in-process; tasks.yaml is
+#       read only for its graded fields and fx amounts
+# Reasoning: a model can call the flawed tool with any valid args, not only the
+#       task's, so every row must perturb correctly. a mutation check (a
+#       perturbation that forgets to recompute available) is caught (phase 5).
 
+# imports start
 from __future__ import annotations
 
 from pathlib import Path
@@ -14,7 +22,12 @@ import yaml
 from harness.capabilities import CAPABILITIES
 from harness.capabilities.base import check_perturbation
 from harness.capabilities.ferry import to_minutes
+# imports end
 
+
+# tests start
+
+# tasks - tasks.yaml, read for its graded fields and fx amounts
 TASKS = yaml.safe_load((Path(__file__).resolve().parents[1] / "data/tasks/tasks.yaml").read_text())["tasks"]
 # graded - every field any task grades, per capability
 GRADED = {name: sorted({t["field"] for t in TASKS if t["capability"] == name}) for name in CAPABILITIES}
@@ -41,11 +54,14 @@ def world_args(name: str, world: dict) -> list[dict]:
 
 
 def _flip_case(args: dict) -> dict:
+    # flip - swap the case of every text arg, to check that lookups ignore case
     return {k: v.swapcase() if isinstance(v, str) else v for k, v in args.items()}
 
 
 @pytest.mark.parametrize("name", sorted(CAPABILITIES))
 def test_every_world_row_perturbs_silently_and_ignores_case(name):
+    # rows - every row passes check_perturbation for each graded field, and flipped case gives
+    # the same answer
     cap = CAPABILITIES[name]()
     rows = world_args(name, cap.world)
     assert rows, f"no world rows for {name}"
@@ -103,6 +119,10 @@ MISTAKES = [
 
 @pytest.mark.parametrize("name, args, status", MISTAKES)
 def test_model_mistakes_are_not_faults(name, args, status):
+    # mistakes - bad args keep their own status even with a fault scheduled, so they never
+    # look like an injected failure
     cap = CAPABILITIES[name]()
     assert cap.serve("explicit", **args)["status"] == status
     assert cap.serve("silent", **args)["status"] == status
+
+# tests end

@@ -1,15 +1,26 @@
-# file:     harness/logger.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  one jsonl record per episode, failures included
-# updated:  2026-11-29
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# MEASUREMENT layer - one jsonl record per episode, failures included
+# Does: builds an episode's record (spec, model and settings, every tool call, grade,
+#       tokens, cost, status, error), hashes a spec into an episode id, and appends
+#       records to a jsonl file or reads them back
+# Does not: run or grade episodes - runner.py and grader.py do, and it copies their
+#       results - and never rewrites a line already written
+# Reasoning: append-only keeps every attempt, and a crashed episode still gets a record
+#       with status "error", so failures are counted, never dropped. the pilot's qwen
+#       file holds 850 records for 400 episodes; readers take each episode's last one.
 
+# imports start
 from __future__ import annotations
 
 import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+# imports end
+
+
+# useful functions start
 
 # required - the fields every record must carry, in this order
 REQUIRED = (
@@ -99,4 +110,7 @@ def write_record(path: Path, record: dict) -> None:
 
 
 def read_records(path: Path) -> list[dict]:
+    # read - every line in file order; run_experiment and metrics keep each episode's last one
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+# useful functions end

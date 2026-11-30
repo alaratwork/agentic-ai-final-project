@@ -1,9 +1,14 @@
-# file:     scripts/smoke_openrouter.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  check each paid model end to end on openrouter before the pilot (a few cents)
-# updated:  2026-11-29
-
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# SCRIPT layer - checks each paid model end to end on openrouter before the pilot
+# Does: runs configs/smoke.yaml, reads each model's records back, prints PASS or FAIL
+#       for every check, and exits 1 if any check fails
+# Does not: call openrouter or build episodes itself - run_experiment.run_config does
+#       the run, with its resume, response cache and budget guard (budget_usd 0.5)
+# Reasoning: 6 episodes cost about $0.0025 on the first smoke run and catch a rejected
+#       prefilled history, a wrong provider or a missing cost before the 1,200 paid
+#       pilot episodes; the budget guard cannot work without a reported cost.
+#
 # runs configs/smoke.yaml (per paid model: one C0 episode and one C4 explicit
 # prefilled episode on fc-01) and checks, per model:
 #   - the request was accepted (no error record) - this is fp2's "the provider
@@ -14,6 +19,7 @@
 #   - a model id came back (logged with every record)
 # usage: python scripts/smoke_openrouter.py      (exit code 1 if any check fails)
 
+# imports start
 from __future__ import annotations
 
 import sys
@@ -28,6 +34,10 @@ from harness.episodes import load_config  # noqa: E402
 from harness.logger import read_records  # noqa: E402
 from harness.models import MODELS  # noqa: E402
 from run_experiment import RESULTS_DIR, episodes_path, latest, run_config  # noqa: E402
+# imports end
+
+
+# useful functions start
 
 SMOKE = REPO_ROOT / "configs" / "smoke.yaml"
 
@@ -54,8 +64,14 @@ def check_model(model: str, records: list[dict]) -> list[tuple[str, bool, str]]:
                        (rec or {}).get("returned_model_id") or "none"))
     return checks
 
+# useful functions end
+
+
+# main function start
 
 def main() -> int:
+    # main - a rerun skips the episodes already logged and redoes only the failed ones
+    # (retry_errors), so a second run pays only for what failed
     sys.stdout.reconfigure(line_buffering=True)
     config = load_config(SMOKE)
     run_config(config, SMOKE, retry_errors=True)
@@ -75,3 +91,5 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+# main function end

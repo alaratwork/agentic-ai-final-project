@@ -1,9 +1,17 @@
-# file:     harness/agent.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  langgraph tool-calling loop (agent -> tools -> agent) over mcp stdio servers
-# updated:  2026-11-29
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# AGENT layer - langgraph tool-calling loop (agent -> tools -> agent) over mcp stdio servers
+# Does: runs one episode - one mcp session per server, the prefilled call if there is one,
+#       then model call -> tool calls until the model answers or hits the step cap (10);
+#       logs every tool call and gives the status (ok, step_cap, no_tool_call) and tokens
+# Does not: choose the condition - runner.py hands it server connections that already
+#       carry the descriptions and fault schedule - or grade and record the episode
+# Reasoning: its own tool node, not langgraph's prebuilt one, so an injected 503 reaches
+#       the model word for word and every call is logged. one session per server for the
+#       whole episode, because the adapter's default starts a new server per call and
+#       would reset the fault schedule's call counter.
 
+# imports start
 from __future__ import annotations
 
 import json
@@ -22,6 +30,10 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 
 from harness.prefill import prefill_messages
+# imports end
+
+
+# useful functions start
 
 STEP_CAP = 10  # one step = one model call (fp2 4.2)
 
@@ -81,6 +93,8 @@ async def _run_tool(by_name: dict[str, BaseTool], call: dict, step: int):
 # --- graph ----------------------------------------------------------------
 
 def build_graph(model: BaseChatModel, tools: list[BaseTool], step_cap: int = STEP_CAP):
+    # wire - agent and tools take turns until route() ends it; by_name lets a made-up
+    # tool name come back to the model as an error instead of crashing the episode
     bound = model.bind_tools(tools)
     by_name = {t.name: t for t in tools}
 
@@ -181,3 +195,5 @@ async def run_episode(model: BaseChatModel, connections: dict[str, dict],
         "tokens_in": tokens_in,
         "tokens_out": tokens_out,
     }
+
+# useful functions end

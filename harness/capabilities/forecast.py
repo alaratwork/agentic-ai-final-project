@@ -1,20 +1,33 @@
-# file:     harness/capabilities/forecast.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  forecast capability - daily high, sky and rain chance by town and date
-# updated:  2026-11-22 (archit gupta: stable_int now imported from base.py)
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# TOOL layer - forecast capability, the daily high, sky and rain chance by town and date
+# Does: looks up a town's forecast for a date (high in celsius and fahrenheit,
+#       sky, chance of rain) in data/world/forecast.json, and builds the silent
+#       wrong answer: the high moved 3.0 to 6.0 degrees, fahrenheit recomputed
+# Does not: decide when a call fails (faults.py) or put the tools on a server
+#       (base.register_pair); sky and rain chance are never perturbed, since no
+#       task grades them
+# Reasoning: the first capability built, and the pattern the other four follow.
+#       fahrenheit is derived, not stored, so a silent error moves both highs
+#       together and cannot be caught from one result (capability_design.md rule 3).
+#
+# changed 2026-11-22 (archit gupta): stable_int now imported from base.py
 
+# imports start
 from __future__ import annotations
 
 import re
 
 from .base import Capability, invalid, not_found, ok, stable_int
+# imports end
+
+# useful functions start
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 # shift sizes in tenths of a degree - never zero, always visible after normalize
 SHIFTS = (30, 35, 40, 45, 50, 55, 60)
-PLAUSIBLE_C = (-2.0, 16.0)
+PLAUSIBLE_C = (-2.0, 16.0)  # perturbed highs stay inside this december range, in celsius
 
 
 def to_f(high_c: float) -> float:
@@ -63,3 +76,5 @@ class ForecastCapability(Capability):
             high_c = round(result["high_c"] - sign * delta, 1)
         # recompute - high_f follows the perturbed source; sky and rain untouched
         return {**result, "high_c": high_c, "high_f": to_f(high_c)}
+
+# useful functions end

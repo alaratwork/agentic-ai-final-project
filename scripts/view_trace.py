@@ -1,9 +1,16 @@
-# file:     scripts/view_trace.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  render one logged episode as a static html timeline for reading and auditing
-# updated:  2026-11-29
-
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# SCRIPT layer - renders one logged episode as a static html timeline for reading and auditing
+# Does: turns one episode record into one html page: the run details, both tool descriptions
+#       as shown, the system prompt, the user message, the prefilled call, every agent call
+#       with its injected outcome, the final reply and the grade (or a blind page without it)
+# Does not: run, grade or change anything - it reads a record plus the task data and rebuilds
+#       the user message and descriptions with the harness's own functions; picking and
+#       labeling audit episodes is sample_for_audit.py's job
+# Reasoning: the metrics only count outcomes, so a person needs one place to read what the
+#       agent saw and did. the blind audit labels from these pages, so blind=True drops the
+#       grade: the first version showed it, which could bias the labeler.
+#
 # usage:
 #   python scripts/view_trace.py results/dev/phi4-mini/episodes.jsonl --episode 0ffa368c10a6
 #   python scripts/view_trace.py results/dev/phi4-mini/episodes.jsonl --episode 0ffa368c10a6 --out t.html
@@ -14,6 +21,7 @@
 # the user message is not logged, so it is rebuilt from tasks.yaml exactly as
 # the runner builds it (prompts.user_prompt).
 
+# imports start
 from __future__ import annotations
 
 import argparse
@@ -32,6 +40,10 @@ from harness.descriptions import render  # noqa: E402
 from harness.episodes import load_tasks  # noqa: E402
 from harness.logger import read_records  # noqa: E402
 from harness.prompts import load_instruction, user_prompt  # noqa: E402
+# imports end
+
+
+# useful functions start
 
 PREFILL_LABEL = "prefilled by the harness (not an agent action)"
 
@@ -96,6 +108,7 @@ def show(value) -> str:
 
 
 def tag(text: str, kind: str = "") -> str:
+    # tag - a small pill; its text is escaped like every other value on the page
     return f'<span class="tag {kind}">{esc(text)}</span>'
 
 
@@ -129,6 +142,7 @@ def _tasks() -> dict[str, dict]:
 
 @lru_cache(maxsize=1)
 def _instruction() -> str:
+    # cache - the answer instruction also comes from tasks.yaml, so it is read once too
     return load_instruction()
 
 
@@ -217,6 +231,7 @@ def system_section(record: dict) -> str:
 
 
 def user_section(record: dict) -> str:
+    # user - rebuilt, not logged; a task missing from tasks.yaml says so instead of a blank
     text = user_message(record)
     body = f"<pre>{esc(text)}</pre>" if text else '<p class="muted">task not found in tasks.yaml.</p>'
     return f'<section id="user-message"><h2>user message</h2>{body}</section>'
@@ -263,6 +278,7 @@ def timeline_section(record: dict) -> str:
 
 
 def final_section(record: dict) -> str:
+    # reply - the model's last message as written; the grader reads only its FINAL line
     text = record.get("final_text")
     body = f"<pre>{esc(text)}</pre>" if text else '<p class="muted">no final reply.</p>'
     return f'<section id="final-reply"><h2>final reply</h2>{body}</section>'
@@ -300,13 +316,20 @@ def render_trace(record: dict, blind: bool = False) -> str:
 
 
 def write_trace(record: dict, out: Path) -> Path:
+    # write - makes the output folder if needed; returns the path so main can print it
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(render_trace(record), encoding="utf-8")
     return out
 
+# useful functions end
+
+
+# main function start
 
 def main(argv: list[str] | None = None) -> None:
+    # cli - the episode's last record counts (a retried episode has several); a missing
+    # file or unknown id exits with one line, not a traceback
     parser = argparse.ArgumentParser(description="render one episode as a static html trace")
     parser.add_argument("episodes", type=Path, help="a results/<run>/<model>/episodes.jsonl file")
     parser.add_argument("--episode", required=True, help="the episode id to render")
@@ -323,3 +346,5 @@ def main(argv: list[str] | None = None) -> None:
 
 if __name__ == "__main__":
     main()
+
+# main function end

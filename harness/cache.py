@@ -1,9 +1,16 @@
-# file:     harness/cache.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  response cache - the same request to the same model returns the saved reply
-# updated:  2026-11-29
-
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# MODEL layer - response cache: the same request to the same model returns the saved reply
+# Does: wraps the chat model for one episode, keys each request on who answers (model,
+#       provider, settings, seed), the bound tools and the message history, and returns
+#       the saved reply or asks the real model and saves its reply; counts hits, misses
+#       and new provider spend
+# Does not: decide when a run stops - budget.py does, from the spend counted here - and
+#       never saves or reuses a reply the provider cut off (finish_reason "error")
+# Reasoning: a replay of the 80-episode dev run took all 125 model calls from the cache
+#       and gave identical records (phase 9). cut-off replies are kept out because a rerun
+#       of the 3 qwen replies broken off in the pilot would otherwise replay the fragment.
+#
 # fp2 4.3: "every model response is cached under a key of model, provider,
 # message-history hash, and seed". so a crashed batch resumes without paying
 # twice, and grading or metric fixes rerun without new api calls. ollama reruns
@@ -14,6 +21,7 @@
 # send the same messages with different descriptions must not share a reply.
 # one json file per reply under cache/<model>/ (git-ignored).
 
+# imports start
 from __future__ import annotations
 
 import hashlib
@@ -30,6 +38,10 @@ from langchain_core.utils.function_calling import convert_to_openai_tool
 from pydantic import ConfigDict, Field
 
 from harness.budget import message_cost
+# imports end
+
+
+# useful functions start
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CACHE_DIR = REPO_ROOT / "cache"
@@ -52,6 +64,8 @@ def message_key(message: BaseMessage) -> dict:
 
 
 def cache_key(base: dict, tools: list[dict], messages: list[BaseMessage]) -> str:
+    # hash - json with sorted keys, so the same request always gives the same key,
+    # whatever order its dicts were built in
     payload = {"base": base, "tools": tools, "messages": [message_key(m) for m in messages]}
     text = json.dumps(payload, sort_keys=True, ensure_ascii=False, default=str)
     return hashlib.sha256(text.encode()).hexdigest()
@@ -64,9 +78,12 @@ class ResponseCache:
         self.root = Path(root)
 
     def path(self, model: str, key: str) -> Path:
+        # path - one folder per model, split by the key's first two characters so no
+        # single folder ends up holding every reply
         return self.root / model.replace("/", "_") / key[:2] / f"{key}.json"
 
     def get(self, model: str, key: str) -> AIMessage | None:
+        # load - None when nothing is saved, and the caller then asks the real model
         path = self.path(model, key)
         if not path.exists():
             return None
@@ -106,9 +123,11 @@ class CachedChatModel(BaseChatModel):
                                        "tool_specs": [convert_to_openai_tool(t) for t in tools]})
 
     def _key(self, messages: list[BaseMessage]) -> str:
+        # key - the bound tools go in too, so two descriptions never share a reply
         return cache_key(self.key_base, self.tool_specs, messages)
 
     def _saved(self, key: str) -> AIMessage | None:
+        # hit - a saved reply the provider broke off counts as a miss, so it is asked again
         reply = self.store.get(self.key_base["model"], key)
         if reply is None or provider_error(reply):
             return None
@@ -127,6 +146,7 @@ class CachedChatModel(BaseChatModel):
             self.store.put(self.key_base["model"], key, reply)
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        # sync - the path .invoke() takes (the cache tests use it); same lookup as below
         key = self._key(messages)
         reply = self._saved(key)
         if reply is None:
@@ -135,9 +155,12 @@ class CachedChatModel(BaseChatModel):
         return ChatResult(generations=[ChatGeneration(message=reply)])
 
     async def _agenerate(self, messages, stop=None, run_manager=None, **kwargs):
+        # async - the agent loop's path; a hit never reaches the provider, so it costs nothing
         key = self._key(messages)
         reply = self._saved(key)
         if reply is None:
             reply = await (self.bound_model or self.inner).ainvoke(messages)
             self._save(key, reply)
         return ChatResult(generations=[ChatGeneration(message=reply)])
+
+# useful functions end

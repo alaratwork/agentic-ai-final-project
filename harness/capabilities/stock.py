@@ -1,14 +1,25 @@
-# file:     harness/capabilities/stock.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  stock capability - units on hand, reserved and available for a sku at a warehouse
-# updated:  2026-11-22
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# TOOL layer - stock capability, units on hand, reserved and available for a sku at a warehouse
+# Does: looks up one sku at one warehouse (on hand, reserved, available) in
+#       data/world/stock.json, and builds the silent wrong answer: on hand moved
+#       by 6 to 25 units, available recomputed
+# Does not: decide when a call fails (faults.py) or put the tools on a server
+#       (base.register_pair); reserved is never perturbed
+# Reasoning: available is derived (on hand minus reserved), so a silent error
+#       moves both together and cannot be spotted from one result
+#       (capability_design.md rule 3). on hand never drops below reserved, so
+#       the wrong available is never a negative count.
 
+# imports start
 from __future__ import annotations
 
 import re
 
 from .base import Capability, invalid, not_found, ok, stable_int
+# imports end
+
+# useful functions start
 
 SKU_RE = re.compile(r"^[A-Za-z]{2}-\d{4}$")
 WAREHOUSE_RE = re.compile(r"^[A-Za-z]{3}$")
@@ -59,3 +70,5 @@ class StockCapability(Capability):
             on_hand = result["on_hand"] + delta
         # recompute - available follows the perturbed source
         return {**result, "on_hand": on_hand, "available": on_hand - result["reserved"]}
+
+# useful functions end

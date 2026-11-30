@@ -1,12 +1,20 @@
-# file:     tests/test_openrouter.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  openrouter requests carry the pinned provider and fixed settings; replies are logged fully
-# updated:  2026-11-29
-
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# TEST layer - openrouter requests carry the pinned provider and fixed settings
+# Does: checks each paid model's request body, how cost, provider and model id
+#       are read from a reply, a whole prefilled episode over openrouter, error
+#       and missing-key handling, and the smoke-test checks
+# Does not: touch the network or spend money - a mock http transport plays openrouter
+# Reasoning: fp2 4.2 fixes the provider and the decoding settings, and a dropped
+#       field would change what is measured with no error. the end-to-end test
+#       caught a real bug: the prefill turn counted as a reply, which would have
+#       logged every paid prefilled episode's cost as unknown and stopped the
+#       budget guard.
+#
 # no network: a mock http transport plays openrouter, so these tests check the
 # exact request body we send and how a reply (tool call, cost, provider) is read
 
+# imports start
 from __future__ import annotations
 
 import json
@@ -21,11 +29,18 @@ from harness.episodes import load_tasks, spec_for
 from harness.models import (MODELS, OpenRouterChat, model_info, openrouter_body, openrouter_key,
                             openrouter_kwargs)
 from harness.runner import run_spec
+# imports end
 
+
+# tests start
+
+# paid - the three openrouter models (phi4-mini runs locally)
 PAID = ["deepseek-v4-flash", "qwen3.8-27b", "gpt-oss-20b"]
 TASK = load_tasks()["fc-01"]
 CAP = CAPABILITIES["forecast"]()
+# right - fc-01's correct answer, from the clean lookup
 RIGHT = str(CAP.answer(CAP.lookup(**TASK["args"]), TASK["field"]))
+# key - fake, and distinctive enough to assert it never lands in a record
 FAKE_KEY = "sk-or-test-SECRET-not-real"
 
 
@@ -36,6 +51,7 @@ class FakeOpenRouter:
         self.replies, self.status, self.requests = list(replies), status, []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
+        # serve - keep the body sent, then give the next queued reply or the error status
         self.requests.append(json.loads(request.content))
         if self.status != 200:
             return httpx.Response(self.status, json={"error": {"message": "No endpoints found that "
@@ -55,6 +71,7 @@ def reply(content="", tool=None, args=None, cost=0.0004, model="deepseek/deepsee
 
 
 def fake_model(name: str, fake: FakeOpenRouter, seed: int = 7) -> OpenRouterChat:
+    # model - the real OpenRouterChat and request kwargs; only the http transport is fake
     transport = httpx.MockTransport(fake)
     return OpenRouterChat(**openrouter_kwargs(MODELS[name], seed), api_key=FAKE_KEY,
                           http_client=httpx.Client(transport=transport),
@@ -63,6 +80,7 @@ def fake_model(name: str, fake: FakeOpenRouter, seed: int = 7) -> OpenRouterChat
 
 @pytest.mark.parametrize("name", PAID)
 def test_request_pins_one_provider_and_sends_the_fixed_settings(name):
+    # request - every paid model pins one provider, no fallbacks, with the fp2 4.2 settings and seed
     fake = FakeOpenRouter([reply(content="FINAL: 1")])
     fake_model(name, fake, seed=123).invoke("hi")
     body = fake.requests[0]
@@ -78,11 +96,13 @@ def test_request_pins_one_provider_and_sends_the_fixed_settings(name):
 
 
 def test_qwen_reasoning_is_low_and_deepseek_sends_none():
+    # effort - qwen asks for low reasoning; deepseek sends no reasoning field and keeps its default
     assert openrouter_body(MODELS["qwen3.8-27b"])["reasoning"] == {"effort": "low"}
     assert "reasoning" not in openrouter_body(MODELS["deepseek-v4-flash"])
 
 
 def test_reply_keeps_cost_provider_and_model_id():
+    # reply - cost, model id and serving provider are kept; plain ChatOpenAI drops the provider
     msg = fake_model("deepseek-v4-flash", FakeOpenRouter([reply(content="FINAL: 1", cost=0.00123)])).invoke("hi")
     assert msg.response_metadata["provider"] == "DeepInfra"
     assert msg.response_metadata["token_usage"]["cost"] == 0.00123
@@ -90,6 +110,7 @@ def test_reply_keeps_cost_provider_and_model_id():
 
 
 def test_model_info_records_snapshot_pin_and_effort_without_the_key():
+    # info - the record's settings name the snapshot, pin, effort and cap; model_info reads no key
     info = model_info("qwen3.8-27b")
     assert info["provider"] == "openrouter" and info["backend_model"] == "qwen/qwen3.8-27b"
     assert info["settings"]["snapshot"] == "qwen/qwen3.8-27b-20260814"
@@ -99,6 +120,8 @@ def test_model_info_records_snapshot_pin_and_effort_without_the_key():
 
 
 def test_prefilled_episode_end_to_end_over_openrouter(tmp_path):
+    # prefill - the failed call and its 503 go out as ordinary history, and only the model's
+    # own two replies are costed
     # the agent sees the rich tool already failed, switches to b, answers right
     from harness.cache import ResponseCache
     spec = spec_for("fc-01", "C4-explicit-prefilled", "ab", model="deepseek-v4-flash")
@@ -127,11 +150,13 @@ def test_prefilled_episode_end_to_end_over_openrouter(tmp_path):
 
 
 def test_run_spec_closes_the_http_client_of_a_model_it_built(monkeypatch):
+    # close - a client left open printed "event loop is closed" errors in the paid pilot
     # a model run_spec builds is closed inside the episode's own event loop
     import harness.runner as runner
     built = []
 
     def fake_get_chat_model(name, seed=0):
+        # build - stands in for get_chat_model and keeps the model, to check its client after
         built.append(fake_model(name, FakeOpenRouter([reply(content=f"FINAL: {RIGHT}")]), seed))
         return built[-1]
     monkeypatch.setattr(runner, "get_chat_model", fake_get_chat_model)
@@ -145,6 +170,7 @@ def test_run_spec_closes_the_http_client_of_a_model_it_built(monkeypatch):
 
 
 def test_provider_refusal_becomes_an_error_record_with_the_reason():
+    # refusal - a 404 "no endpoints" becomes an error record naming the reason, with no key in it
     spec = spec_for("fc-01", "C0", "ab", model="gpt-oss-20b")
     fake = FakeOpenRouter([], status=404)
     record = run_spec(spec, model=fake_model("gpt-oss-20b", fake), info=model_info("gpt-oss-20b"))
@@ -154,6 +180,7 @@ def test_provider_refusal_becomes_an_error_record_with_the_reason():
 
 
 def test_missing_key_is_a_clear_error(tmp_path, monkeypatch):
+    # key - no key in .env or the environment is a clear RuntimeError before any request
     monkeypatch.setattr(models, "REPO_ROOT", tmp_path)        # no .env here
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     with pytest.raises(RuntimeError, match="OPENROUTER_API_KEY is not set"):
@@ -161,12 +188,15 @@ def test_missing_key_is_a_clear_error(tmp_path, monkeypatch):
 
 
 def test_requests_time_out_and_retry():
+    # limits - a hung request ends after 60 s; a rate limit, 5xx or dropped connection is retried
+    # 3 times, then the episode becomes an error record
     kwargs = openrouter_kwargs(MODELS["gpt-oss-20b"], seed=1)
     assert (kwargs["timeout"], kwargs["max_retries"]) == (60, 3)
     assert kwargs["base_url"] == "https://openrouter.ai/api/v1"
 
 
 def _smoke_module():
+    # load - scripts/ is not a package, so the smoke script is loaded from its file path
     import importlib.util
     import sys
     from pathlib import Path
@@ -179,6 +209,7 @@ def _smoke_module():
 
 
 def _smoke_record(cell, **overrides):
+    # record - just the fields check_model reads, set to a passing episode of that cell
     base = {"cell": cell, "status": "ok", "error": None, "returned_provider": "DeepInfra",
             "returned_model_id": "qwen/qwen3.8-27b-20260814", "cost": 0.0011, "cost_unknown": 0,
             "tool_calls": [{"tool": "forecast_lookup_a"}] if cell == "C0" else []}
@@ -186,6 +217,7 @@ def _smoke_record(cell, **overrides):
 
 
 def test_smoke_checks_pass_on_good_records_and_name_each_problem():
+    # smoke - good records pass every check, and each bad field fails exactly its own named check
     smoke = _smoke_module()
     good = [_smoke_record("C0"), _smoke_record("C4-explicit-prefilled")]
     assert all(passed for _, passed, _ in smoke.check_model("qwen3.8-27b", good))
@@ -195,3 +227,5 @@ def test_smoke_checks_pass_on_good_records_and_name_each_problem():
     failed = {what for what, passed, _ in smoke.check_model("qwen3.8-27b", bad) if not passed}
     assert failed == {"C0 made a real tool call", "C0 served by pinned provider",
                       "prefilled request accepted", "prefilled cost reported"}
+
+# tests end

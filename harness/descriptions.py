@@ -1,13 +1,21 @@
-# file:     harness/descriptions.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  render rich and poor tool descriptions from one fact sheet, and check them
-# updated:  2026-11-23
-
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# CONDITION layer - renders rich and poor tool descriptions from one fact sheet, and checks them
+# Does: renders each capability's rich and poor text from its fact sheet
+#       (data/facts/) through the jinja templates (data/templates/), pairs them
+#       for tools a and b, and checks every fact is in both with no banned word
+# Does not: choose which tool gets which style - the episode spec does
+#       (episodes.py) - or put the text on a server (servers.py)
+# Reasoning: poor/poor is the default pairing because the poor text is the phase
+#       2-5 neutral text byte for byte, so the 40/40 phi-4-mini baseline is the
+#       equal pairing. the banned list grew past the first 10 words to status
+#       cues and example markers, which fp2 4.5 also rules out.
+#
 # the description is the manipulated variable (fp2 4.5). both styles come from
 # the same fact sheet, so they carry the same facts and differ only in
 # presentation; check() enforces that before any episode runs.
 
+# imports start
 from __future__ import annotations
 
 import re
@@ -17,6 +25,9 @@ import yaml
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from harness.capabilities.base import DATA_DIR
+# imports end
+
+# useful functions start
 
 FACTS_DIR = DATA_DIR / "facts"
 TEMPLATES_DIR = DATA_DIR / "templates"
@@ -43,10 +54,12 @@ _ENV = Environment(loader=FileSystemLoader(TEMPLATES_DIR), trim_blocks=True,
 
 
 def facts_path(capability: str) -> Path:
+    # path - one sheet per capability, data/facts/<capability>.yaml
     return FACTS_DIR / f"{capability}.yaml"
 
 
 def load_facts(capability: str) -> dict:
+    # load - safe_load: a fact sheet is plain data and must never build python objects
     return yaml.safe_load(facts_path(capability).read_text())
 
 
@@ -57,6 +70,8 @@ def all_facts(facts: dict) -> list[str]:
 
 
 def render_facts(facts: dict, style: str) -> str:
+    # render - from facts already loaded, so check() renders both styles from one read;
+    # scope is optional in a sheet, so it defaults to [] before the strict render
     if style not in STYLES:
         raise ValueError(f"unknown description style '{style}', expected one of {STYLES}")
     data = {"scope": [], **facts}
@@ -64,6 +79,7 @@ def render_facts(facts: dict, style: str) -> str:
 
 
 def render(capability: str, style: str) -> str:
+    # describe - one capability in one style, read fresh from its sheet
     return render_facts(load_facts(capability), style)
 
 
@@ -93,3 +109,5 @@ def check(capability: str) -> list[str]:
     if len(texts["rich"].split()) <= len(texts["poor"].split()):
         problems.append(f"{capability}/rich: not longer than poor")
     return problems
+
+# useful functions end

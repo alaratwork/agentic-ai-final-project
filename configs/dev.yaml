@@ -1,8 +1,11 @@
-# file:     configs/dev.yaml
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  small debug run - two tasks, every cell, both orders, phi-4-mini
-# updated:  2026-11-29
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# CONFIG layer - small debug run: two tasks, every cell, both orders, phi-4-mini
+# Does: runs fc-01 and fx-01 through all 20 cells in both tool orders on the local
+#       model, 80 episodes, at no cost
+# Does not: use a paid model or a budget - phi-4-mini runs on ollama for free
+# Reasoning: covers every cell end to end in a few minutes, so a harness change can be
+#       checked on real model replies before anything is spent on the pilot.
 
 # 20 cells x 2 tool orders x 2 tasks x 1 rep x 1 model = 80 episodes
 

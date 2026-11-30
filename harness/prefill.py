@@ -1,9 +1,15 @@
-# file:     harness/prefill.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  the first, already-failed call of a prefilled episode
-# updated:  2026-11-29
-
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# CONDITION layer - the first, already-failed call of a prefilled episode
+# Does: names the call a prefilled episode starts with (the flawed tool, the
+#       task's args, a fixed id), turns it and its result into the turn the model
+#       sees as its own, and spots that turn again later
+# Does not: make the call - agent.run_episode sends it through the episode's own
+#       mcp session - or choose its outcome, which the server's schedule does
+# Reasoning: the fixed id call_prefill_1 lets the runner leave the turn out of
+#       reply counts and cost; counted, every paid prefilled episode would have
+#       logged an unknown cost and stopped the budget guard (phase 11).
+#
 # prefilled episodes start with the agent's first call already made to the
 # flawed tool and its failure already returned (fp2 4.7), so every model faces
 # the identical failure. the harness makes that call through the episode's own
@@ -15,11 +21,15 @@
 # the prefilled call is not an agent action: it is logged as "prefill", not in
 # tool_calls, and does not count as a step (switch@2 counts agent actions only).
 
+# imports start
 from __future__ import annotations
 
 from langchain_core.messages import AIMessage, ToolMessage
 
 from harness.episodes import EpisodeSpec
+# imports end
+
+# useful functions start
 
 PREFILL_ID = "call_prefill_1"
 
@@ -42,3 +52,5 @@ def is_prefill_message(message) -> bool:
     # reply (it has no tokens, no cost and no provider)
     calls = getattr(message, "tool_calls", None) or []
     return any(c.get("id") == PREFILL_ID for c in calls)
+
+# useful functions end

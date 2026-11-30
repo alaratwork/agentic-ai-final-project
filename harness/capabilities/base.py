@@ -1,9 +1,19 @@
-# file:     harness/capabilities/base.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  shared contract every capability follows
-# updated:  2026-11-22 (archit gupta: _make_handler validates before decide; stable_int moved here)
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# TOOL layer - the shared contract every capability follows
+# Does: defines the Capability class (lookup, perturb, serve), the result shapes,
+#       the one 503 string, normalize, the shared sha256 hash, the perturbation
+#       check the tests run, and register_pair, which puts tools a and b on a server
+# Does not: decide when a call fails - faults.py hands that in as decide() -
+#       or write description text, which descriptions.py renders
+# Reasoning: a and b come from one stub and one handler, so their schemas and
+#       behavior are identical and only the description differs. bad args are
+#       checked before decide() is asked, so a model mistake never uses up a
+#       scheduled failure (phase 3, docs/progress.md).
+#
+# changed 2026-11-22 (archit gupta): _make_handler validates before decide; stable_int moved here
 
+# imports start
 from __future__ import annotations
 
 import functools
@@ -12,6 +22,9 @@ import json
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Callable, Literal
+# imports end
+
+# useful functions start
 
 Outcome = Literal["clean", "explicit", "silent"]
 
@@ -30,14 +43,17 @@ class InjectedFailure(Exception):
 # their own status, so the two never look alike in logs or to the agent
 
 def ok(**fields) -> dict:
+    # ok - a clean result; perturb() must keep this exact shape so a silent error looks clean
     return {"status": "ok", **fields}
 
 
 def not_found(message: str) -> dict:
+    # missing - the args are well formed but name nothing in the world; a model mistake
     return {"status": "not_found", "message": message}
 
 
 def invalid(message: str) -> dict:
+    # reject - malformed args; the message states the right format so the model can retry
     return {"status": "invalid_argument", "message": message}
 
 
@@ -154,3 +170,5 @@ def register_pair(mcp, cap: Capability, descriptions: dict[str, str],
     for key in ("a", "b"):
         handler = _make_handler(cap, stub, names[key], decide, ToolError)
         mcp.tool(name=names[key], description=descriptions[key])(handler)
+
+# useful functions end

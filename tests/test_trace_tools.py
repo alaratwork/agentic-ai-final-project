@@ -1,12 +1,20 @@
-# file:     tests/test_trace_tools.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  the trace viewer shows what the agent saw and escapes it; the audit sampler and scorer work
-# updated:  2026-11-29
-
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# TEST layer - trace pages show what the agent saw, escaped; the audit sampler and scorer work
+# Does: renders real dev records with view_trace and checks the page content, escaping and
+#       the blind page; runs sample_for_audit on a two-model copy of the dev file (split,
+#       repeatable, no error rows, blind sheet and key, labels never overwritten); scores
+#       agreement and kappa against a case worked by hand
+# Does not: write into results/ - the dev file is only read - or run any episode; every test
+#       skips when the dev file is missing
+# Reasoning: real records keep the page true to what the runner logs. kappa is checked
+#       against hand arithmetic (8/10 agree, kappa 8/13 = 0.615), not against itself, and a
+#       <script> in model text checks escaping, since model output is arbitrary text.
+#
 # real records come from results/dev/phi4-mini/episodes.jsonl (read only);
 # every output goes to tmp_path
 
+# imports start
 from __future__ import annotations
 
 import copy
@@ -23,6 +31,10 @@ from harness.descriptions import render
 from harness.episodes import load_tasks
 from harness.logger import read_records
 from harness.prompts import load_instruction, user_prompt
+# imports end
+
+
+# tests start
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEV = REPO_ROOT / "results" / "dev" / "phi4-mini" / "episodes.jsonl"
@@ -43,6 +55,7 @@ pytestmark = pytest.mark.skipif(not DEV.exists(), reason="needs results/dev/phi4
 
 
 def _records() -> list[dict]:
+    # records - the last record per episode id, as every reader of the file counts them
     return list({r["episode_id"]: r for r in read_records(DEV)}.values())
 
 
@@ -55,6 +68,7 @@ def _first(**match) -> dict:
 
 
 def _prefilled() -> dict:
+    # prefill - a prefilled episode where the agent also called tools: the fullest page
     return _first(episode_type=lambda v: v == "prefilled", prefill=bool, tool_calls=bool)
 
 
@@ -68,6 +82,7 @@ def test_trace_header_shows_who_served_the_reply():
 
 
 def test_trace_shows_what_the_agent_saw():
+    # shown - the page holds everything the agent was given and did, rebuilt as the runner did
     record = _prefilled()
     page = vt.render_trace(record)
     task = load_tasks()[record["task_id"]]
@@ -90,6 +105,7 @@ def test_trace_shows_what_the_agent_saw():
 
 
 def test_trace_shows_final_answer_and_grade():
+    # grade - a correct record's page shows the parsed answer next to both reference answers
     record = _first(final_answer=bool, correct=lambda v: v is True)
     page = vt.render_trace(record)
     assert escape(record["final_answer"]) in page
@@ -99,6 +115,7 @@ def test_trace_shows_final_answer_and_grade():
 
 
 def test_tool_names_match_the_capability_stem():
+    # names - rebuilt as <stem>_a and <stem>_b, they must include the tool the prefill called
     record = _prefilled()
     names = [t["name"] for t in vt.tool_descriptions(record)]
     assert names[0].endswith("_a") and names[1].endswith("_b")
@@ -108,6 +125,7 @@ def test_tool_names_match_the_capability_stem():
 
 
 def test_model_text_is_escaped():
+    # escape - markup in the reply, a tool result, the args or the id never becomes live html
     record = _prefilled()
     record["final_text"] = "<script>alert(1)</script>\nFINAL: 5"
     record["tool_calls"][0]["result"] = "<img src=x onerror=alert(2)>"
@@ -121,11 +139,13 @@ def test_model_text_is_escaped():
 
 
 def test_study_a_has_no_system_prompt_section():
+    # system - study a sends no system message, so the page has no section for one
     record = _first(study=lambda v: v == "A", system_prompt=lambda v: not v)
     assert 'id="system-prompt"' not in vt.render_trace(record)
 
 
 def test_study_b_shows_the_note():
+    # note - study b's system prompt, which carries the reliability note, is shown in full
     record = _first(study=lambda v: v == "B", system_prompt=bool)
     page = vt.render_trace(record)
     assert 'id="system-prompt"' in page
@@ -144,12 +164,14 @@ def test_no_calls_and_error_records_render():
 
 
 def test_silent_call_is_flagged():
+    # silent - a silent fault looks normal to the agent, so the page has to say it was injected
     record = _first(tool_calls=bool, prefill=lambda v: v is None)
     record["tool_calls"][0]["injected"] = "silent"
     assert "silent fault" in vt.render_trace(record)
 
 
 def test_matching_the_perturbed_answer_is_flagged_bad():
+    # perturbed - taking the silent wrong value is the bad outcome, so that yes is red
     record = _first(study=lambda v: v == "A")
     record.update(correct=False, matches_perturbed=True)
     page = vt.render_trace(record)
@@ -158,12 +180,15 @@ def test_matching_the_perturbed_answer_is_flagged_bad():
 
 
 def test_page_is_self_contained():
+    # offline - no script, link or url, so a page opens anywhere; dark mode is css alone
     page = vt.render_trace(_prefilled())
     assert "<script" not in page and "<link" not in page and "http" not in page
     assert "prefers-color-scheme: dark" in page
 
 
 def test_cli_default_path_and_missing_id(tmp_path, capsys):
+    # cli - default path <run>/traces/<model>/<id>.html, --out gives the same page, and an
+    # unknown id exits with a message
     run = tmp_path / "run" / "phi4-mini"
     run.mkdir(parents=True)
     shutil.copy(DEV, run / "episodes.jsonl")
@@ -205,11 +230,13 @@ def run_dir(tmp_path) -> Path:
 
 
 def _csv(path: Path) -> list[dict]:
+    # read - a written csv back as dicts, to check its columns and values
     with path.open(newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
 
 
 def test_load_run_keeps_last_record(run_dir):
+    # last - a retried episode counts by its last record, error to ok and ok to error alike
     records = {(r["model"], r["episode_id"]): r for r in sa.load_run(run_dir)}
     ids = [r["episode_id"] for r in _records()]
     assert len(records) == 2 * len(ids)
@@ -218,6 +245,7 @@ def test_load_run_keeps_last_record(run_dir):
 
 
 def test_sample_splits_models_and_grades(run_dir):
+    # split - 20 rows: 10 per model, 5 graded correct each; blind sheet, key in the same order
     path, rows = sa.write_sample(run_dir, n=20, seed=0)
     assert path == run_dir / "audit" / "audit_sample.csv"
     table = _csv(path)
@@ -235,6 +263,7 @@ def test_sample_splits_models_and_grades(run_dir):
 
 
 def test_sample_odd_n_and_more_than_available(run_dir):
+    # odd - 5 rows split 3/2, the extra going to the first model in sorted order
     _, rows = sa.write_sample(run_dir, n=5, seed=0)
     counts = {m: sum(r["model"] == m for r in rows) for m in (FAKE, "phi4-mini")}
     assert counts == {FAKE: 3, "phi4-mini": 2}
@@ -249,6 +278,7 @@ def test_sample_odd_n_and_more_than_available(run_dir):
 
 
 def test_sample_is_repeatable(run_dir):
+    # seed - the same seed redraws the same sheet byte for byte, another seed a different one
     path, _ = sa.write_sample(run_dir, n=20, seed=0)
     first = path.read_text()
     sa.write_sample(run_dir, n=20, seed=0)
@@ -258,6 +288,7 @@ def test_sample_is_repeatable(run_dir):
 
 
 def test_sample_rows_match_records_and_traces_exist(run_dir):
+    # rows - each row matches its record and links a blind trace; its key holds the verdict
     path, _ = sa.write_sample(run_dir, n=20, seed=0)
     records = {(r["model"], r["episode_id"]): r for r in sa.load_run(run_dir)}
     keys = {(k["model"], k["episode_id"]): k for k in _csv(path.parent / "audit_key.csv")}
@@ -275,6 +306,8 @@ def test_sample_rows_match_records_and_traces_exist(run_dir):
 
 
 def test_sample_refuses_to_overwrite_labels(run_dir):
+    # labels - one filled human_correct cell blocks a resample, from python and the cli alike,
+    # and the labeled file stays byte for byte as it was
     path, _ = sa.write_sample(run_dir, n=20, seed=0)
     table = _csv(path)
     table[3]["human_correct"] = "yes"
@@ -332,12 +365,16 @@ def test_score_agreement_and_kappa(tmp_path, capsys):
 
 
 def test_kappa_edge_cases():
+    # kappa - one label only is undefined (None, not a divide by zero); full agreement
+    # is 1 and full disagreement -1
     assert sa.cohen_kappa([(True, True)] * 3) is None  # one label only: undefined
     assert sa.cohen_kappa([(True, True), (False, False)]) == 1.0
     assert sa.cohen_kappa([(True, False), (False, True)]) == -1.0
 
 
 def test_score_rejects_bad_and_missing_labels(tmp_path):
+    # reject - a label that is not yes/no, a sheet with no labels and a missing audit folder
+    # all stop with an error, never a partial score
     run = tmp_path / "run"
     _write_labels(run, [("yes", "maybe")])
     with pytest.raises(ValueError, match="maybe"):
@@ -350,8 +387,12 @@ def test_score_rejects_bad_and_missing_labels(tmp_path):
 
 
 def test_blind_trace_hides_the_grade_and_the_normal_one_shows_it():
+    # blind - the audit page must not show the verdict the labeler is checking; the normal
+    # page does
     record = _first(correct=lambda v: v is True)
     blind, full = vt.render_trace(record, blind=True), vt.render_trace(record)
     assert "final answer (parsed)" not in blind and "matches perturbed" not in blind
     assert "hidden for the blind audit" in blind
     assert "final answer (parsed)" in full and "matches perturbed" in full
+
+# tests end

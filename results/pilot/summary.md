@@ -1,9 +1,13 @@
 <!--
-file:     results/pilot/summary.md
-project:  judging a tool by its cover (group 9, tokens)
-course:   agentic ai
-purpose:  fp3 pilot - what ran, the primary metrics per model, cost and time, and what looks broken
-updated:  2026-11-29
+Alara Hakki - agentic ai
+final project: judging a tool by its cover
+DOCS layer - the pilot: what ran, the primary metrics per model, cost and time, and what
+      looks broken
+Does: reports the 1,600 pilot episodes, the hypothesis estimates with 95% intervals, the
+      readiness findings and the grader audit
+Does not: claim findings - these are pilot estimates for finding measurement problems
+Reasoning: the pilot is where the harness is tested on real models, so every problem it
+      surfaced (provider cut-offs, position bias, ceiling effects) is written down here.
 -->
 
 # FP3 pilot summary

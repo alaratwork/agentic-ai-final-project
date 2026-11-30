@@ -1,14 +1,25 @@
-# file:     harness/capabilities/fx.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  fx capability - convert an amount between verrin coast currencies on a date
-# updated:  2026-11-22
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# TOOL layer - fx capability, converts an amount between verrin coast currencies on a date
+# Does: converts an amount between two of the five currencies at that day's rate
+#       from data/world/fx.json (rate to 4 dp, converted to 2 dp), and builds the
+#       silent wrong answer: the rate scaled by 4% to 9%, converted recomputed
+# Does not: decide when a call fails (faults.py) or put the tools on a server
+#       (base.register_pair); the same currency twice, an unknown code or a date
+#       with no rates is a model mistake, never a fault
+# Reasoning: converted is the only graded field, and a small shift can round away
+#       on a small amount, so the scale widens until the answer really changes.
+#       tests/test_world_rows.py checks this on 1,000 argument sets.
 
+# imports start
 from __future__ import annotations
 
 import re
 
 from .base import Capability, invalid, normalize, not_found, ok, stable_int
+# imports end
+
+# useful functions start
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 CODE_RE = re.compile(r"^[A-Za-z]{3}$")
@@ -67,3 +78,5 @@ class FxCapability(Capability):
             scale += WIDEN
         # recompute - converted follows the perturbed rate
         return {**result, "rate": float(rate), "converted": float(converted)}
+
+# useful functions end

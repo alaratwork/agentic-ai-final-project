@@ -1,9 +1,15 @@
-# file:     harness/episodes.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  expand the conditions and a run config into the full list of episode specs
-# updated:  2026-11-29
-
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# CONDITION layer - expands the conditions and a run config into the full list of episode specs
+# Does: checks conditions.yaml and a run config, turns the conditions into the 20 cells,
+#       and crosses models x reps x tasks x cells x tool orders into frozen EpisodeSpecs
+#       with their ids and seeds; python -m harness.episodes previews the list
+# Does not: run anything or touch the servers, prompts or model - runner.py, prompts.py,
+#       prefill.py and servers.py read the specs it makes
+# Reasoning: every check is strict, because a typo in either file would otherwise drop or
+#       change episodes without an error. tests/test_episodes.py (29 tests) pins the 20
+#       cells, 1,600 specs for 40 tasks and the 80-episode dev config.
+#
 # conditions.yaml says what each condition is; a run config (configs/dev.yaml,
 # later pilot.yaml) picks models, tasks, cells, tool orders and reps.
 # expand_episodes() crosses them into one EpisodeSpec per episode (fp2 4.3:
@@ -15,6 +21,7 @@
 #   model (paired comparisons). a record is identified by (model, episode_id).
 #   seed = derived from episode_id; a new rep gives a new id, so a new seed.
 
+# imports start
 from __future__ import annotations
 
 import argparse
@@ -30,6 +37,10 @@ from harness.descriptions import STYLES
 from harness.faults import FLAW_TYPES
 from harness.logger import make_episode_id
 from harness.models import MODELS
+# imports end
+
+
+# useful functions start
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CONDITIONS_PATH = REPO_ROOT / "configs" / "conditions.yaml"
@@ -90,12 +101,14 @@ class EpisodeSpec:
                 "flaw_type": self.flaw_type, "mode": self.episode_type}
 
     def to_dict(self) -> dict:
+        # dict - the plain fields; runner.record_spec adds styles, fault and prompt for the log
         return asdict(self)
 
 
 # --- conditions -> cells -------------------------------------------------
 
 def load_conditions(path: Path = CONDITIONS_PATH) -> dict:
+    # load - checked as it is read, so no caller can use an unchecked conditions file
     doc = yaml.safe_load(Path(path).read_text())
     validate_conditions(doc)
     return doc
@@ -154,10 +167,12 @@ def apply_order(cell: Cell, order: str) -> tuple[dict[str, str], str | None]:
 # --- run config -> episode specs -----------------------------------------
 
 def load_tasks(path: Path = TASKS_PATH) -> dict[str, dict]:
+    # tasks - by id; the file stores no answers, grader.grade computes them each time
     return {t["id"]: t for t in yaml.safe_load(Path(path).read_text())["tasks"]}
 
 
 def load_config(path: Path) -> dict:
+    # load - validated on read, so a bad config stops before any episode runs
     config = yaml.safe_load(Path(path).read_text())
     validate_config(config)
     return config
@@ -249,6 +264,8 @@ def spec_for(task_id: str, cell: str, order: str = "ab", rep: int = 0, model: st
 
 def _make_spec(cell: Cell, order: str, task_id: str, capability: str, stem: str,
                rep: int, model: str, exposure: str) -> EpisodeSpec:
+    # build - styles and flaw are stored with the tool order already applied, so the
+    # runner never has to swap them itself
     styles, flawed = apply_order(cell, order)
     # id - every field that defines the episode except model and seed
     trial = {"task_id": task_id, "capability": capability, "cell": cell.name,
@@ -265,12 +282,18 @@ def _make_spec(cell: Cell, order: str, task_id: str, capability: str, stem: str,
 # --- command line --------------------------------------------------------
 
 def _line(s: EpisodeSpec) -> str:
+    # line - fixed-width columns, so a long --list stays readable
     return (f"{s.episode_id}  {s.model:<10} {s.task_id:<6} {s.cell:<24} {s.tool_order}  "
             f"a={s.style_a:<4} b={s.style_b:<4} flawed={s.flawed_tool or '-':<19} "
             f"note={'yes' if s.note else 'no ':<3} seed={s.seed}")
 
+# useful functions end
+
+
+# main function start
 
 def main(argv: list[str] | None = None) -> None:
+    # preview - what a config will run and how the total splits, before any model is called
     parser = argparse.ArgumentParser(description="expand a run config into episode specs")
     parser.add_argument("config", type=Path, help="run config, e.g. configs/dev.yaml")
     parser.add_argument("--list", action="store_true", help="print every spec, not the first 4")
@@ -296,3 +319,5 @@ def main(argv: list[str] | None = None) -> None:
 
 if __name__ == "__main__":
     main()
+
+# main function end

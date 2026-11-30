@@ -1,13 +1,22 @@
-# file:     harness/runner.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  run one episode spec end to end - servers, prompt, prefill, agent, grade, record
-# updated:  2026-11-29
-
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# RUNNER layer - runs one episode spec end to end: servers, prompt, prefill, agent, grade, record
+# Does: builds a spec's server connections, messages and prefilled call, runs the agent
+#       under a 300 s limit, grades the final reply, replays the fault schedule over every
+#       call, and returns one record with cost and cache counts; a crash, provider error
+#       or stuck request comes back as a record with status "error", not an exception
+# Does not: write records, resume a run or check the budget - scripts/run_experiment.py
+#       does those around it
+# Reasoning: the error rules come from the paid pilot: 3 qwen requests that hung with no
+#       reply and 3 qwen replies cut off by the provider are errors to rerun, while a
+#       timeout after a reply is model behavior and kept. closing the client here took the
+#       "event loop is closed" tracebacks from 250 in the first paid run to 0.
+#
 # run_spec() is the one path every episode takes: scripts/run_one.py calls it
 # for a single episode, and phase 9's run_experiment.py calls it in a loop
 # with the cache, resume and budget guard around it.
 
+# imports start
 from __future__ import annotations
 
 import asyncio
@@ -28,6 +37,10 @@ from harness.models import MODELS, get_chat_model, model_info
 from harness.prefill import is_prefill_message, prefill_call
 from harness.prompts import build_messages, load_instruction, system_prompt
 from harness.servers import stdio_connection
+# imports end
+
+
+# useful functions start
 
 # timeout - wall-clock limit for one episode; past it the episode is logged with
 # status "timeout" instead of stalling the run (added 2026-11-29, phase 9)
@@ -109,6 +122,8 @@ def run_spec(spec: EpisodeSpec, model: BaseChatModel | None = None, info: dict |
     """run one episode and return its record; any failure becomes a record with status "error".
     store is the response cache (none: always ask the model).
     model and info are for tests; by default they come from harness.models."""
+    # setup - outside the try: a spec naming an unknown task or capability raises here
+    # instead of being logged as an episode
     task = (tasks or load_tasks())[spec.task_id]
     cap = CAPABILITIES[spec.capability]()
     messages = build_messages(spec, task, instruction or load_instruction())
@@ -170,3 +185,5 @@ def cache_fields(cached: CachedChatModel | None, result: dict | None, provider: 
     return {"cache_hits": 0, "cache_misses": len(replies),
             "cost_new": round(sum(c for c in costs if c is not None), 8),
             "cost_unknown": sum(c is None for c in costs)}
+
+# useful functions end

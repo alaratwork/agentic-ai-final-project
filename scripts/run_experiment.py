@@ -1,9 +1,17 @@
-# file:     scripts/run_experiment.py
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  run every episode of a config - resumable, cached, budget-guarded, one jsonl per model
-# updated:  2026-11-29
-
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# SCRIPT layer - runs a whole config: resumable, cached, budget-guarded, one jsonl per model
+# Does: expands a config into episodes, skips the ones already logged, runs the rest through
+#       run_spec (one at a time or on --workers threads), appends each record the moment its
+#       episode ends, adds a manifest line per model and prints a per-model summary
+# Does not: run, grade or log the inside of an episode - harness/runner.py does that - or
+#       compute metrics (scripts/compute_metrics.py); it never rewrites a record either:
+#       retries and reruns are appended, and the last record per episode counts
+# Reasoning: the paid pilot's first run came back with 69 gpt-oss and 397 qwen errors
+#       (429 rate limits, an empty account). because records are appended as they end and
+#       --retry-errors reruns only errors, two more runs finished the pilot at 1,600
+#       episodes with 0 errors, and a rerun reuses cached replies instead of paying again.
+#
 # usage:
 #   python scripts/run_experiment.py --config configs/dev.yaml
 #   python scripts/run_experiment.py --config configs/pilot.yaml --workers 8
@@ -18,6 +26,7 @@
 # model's manifest.jsonl (config, code version, data and package versions), so
 # running other models into the same run folder later never overwrites it.
 
+# imports start
 from __future__ import annotations
 
 import argparse
@@ -43,6 +52,10 @@ from harness.episodes import CONDITIONS_PATH, TASKS_PATH, expand_episodes, load_
 from harness.logger import read_records, write_record  # noqa: E402
 from harness.models import MODELS  # noqa: E402
 from harness.runner import run_spec  # noqa: E402
+# imports end
+
+
+# useful functions start
 
 RESULTS_DIR = REPO_ROOT / "results"
 DATA_DIR = REPO_ROOT / "data"
@@ -53,6 +66,8 @@ PACKAGES = ("langgraph", "langchain-core", "langchain-mcp-adapters", "langchain-
 # --- files ---------------------------------------------------------------
 
 def episodes_path(results: Path, run: str, model: str) -> Path:
+    # place - one folder per model; a "/" in a model name would open a subfolder, so it
+    # becomes "_" (sample_for_audit.model_folder copies this rule)
     return Path(results) / run / model.replace("/", "_") / "episodes.jsonl"
 
 
@@ -71,6 +86,8 @@ def retryable(record: dict) -> bool:
 
 
 def files_hash(paths: list[Path]) -> str:
+    # hash - name and bytes of every file in a fixed order, so the manifest shows whether
+    # the data a run read has changed since an earlier run
     digest = hashlib.sha256()
     for path in sorted(paths):
         digest.update(path.name.encode() + b"\0" + path.read_bytes())
@@ -78,6 +95,8 @@ def files_hash(paths: list[Path]) -> str:
 
 
 def _git(*args: str) -> str:
+    # git - "" when git is missing or the folder is not a checkout (the submission zip),
+    # so the manifest logs no commit instead of the run crashing
     try:
         return subprocess.run(["git", *args], cwd=REPO_ROOT, capture_output=True, text=True,
                               check=True).stdout.strip()
@@ -86,6 +105,7 @@ def _git(*args: str) -> str:
 
 
 def _version(package: str) -> str | None:
+    # version - None for a package that is not installed, rather than failing the run
     try:
         return version(package)
     except PackageNotFoundError:
@@ -227,6 +247,8 @@ def summarize(path: Path) -> dict:
 
 
 def print_summary(summary: dict, paths: dict, log) -> None:
+    # print - status counts, accuracy, cache use and spend per model, so errors or a
+    # budget stop show at the end of the run, before any metrics are computed
     log(f"\n{summary['run']}: ran {summary['ran']} now, {summary['skipped']} already done, "
         f"of {summary['episodes']} · new spend ${summary['spend']:.4f}")
     for model, s in summary["models"].items():
@@ -250,8 +272,13 @@ def select_models(config: dict, chosen: str) -> dict:
         raise ValueError(f"--models {extra or chosen!r} not in the config's models {listed}")
     return {**config, "models": picked}
 
+# useful functions end
+
+
+# main function start
 
 def main() -> None:
+    # cli - a bad config, --models or --rerun value exits with one line, not a traceback
     parser = argparse.ArgumentParser(description="run every episode of a config")
     parser.add_argument("--config", type=Path, required=True, help="e.g. configs/dev.yaml")
     parser.add_argument("--workers", type=int, default=1, help="episodes run in parallel (default 1)")
@@ -282,3 +309,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+# main function end

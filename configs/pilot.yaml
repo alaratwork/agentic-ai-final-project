@@ -1,8 +1,13 @@
-# file:     configs/pilot.yaml
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  fp3 pilot - 10 tasks, every cell, both orders, 1 rep, all four models
-# updated:  2026-11-29
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# CONFIG layer - the pilot: 10 tasks, every cell, both orders, 1 rep, all four models
+# Does: defines the 1,600-episode pilot - the same 400 episodes, ids and seeds for each
+#       of the four models, with a $10 budget on the paid ones
+# Does not: choose which models run now - --models on run_experiment.py does, so the
+#       local and the paid models can run separately into the same folder
+# Reasoning: the pilot needs at least 10 tasks per condition and has to surface
+#       measurement problems early; it found the provider's cut-off replies and cost
+#       $0.24 for the 1,200 paid episodes.
 
 # 10 tasks x 20 cells x 2 tool orders x 1 rep = 400 episodes per model, 1,600 in all.
 # tasks: numbers 02 and 06 of each capability, which covers both graded fields

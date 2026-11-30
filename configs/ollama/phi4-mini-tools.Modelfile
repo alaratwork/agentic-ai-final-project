@@ -1,8 +1,11 @@
-# file:     configs/ollama/phi4-mini-tools.Modelfile
-# project:  judging a tool by its cover (group 9, tokens)
-# course:   agentic ai
-# purpose:  phi-4-mini with a corrected tool-calling template (same weights)
-# updated:  2026-11-22
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# CONFIG layer - phi-4-mini with a corrected tool-calling template (same weights)
+# Does: builds phi4-mini-tools from the stock phi4-mini weights with a template that
+#       lists the tools and asks for phi-4-mini's native call format
+# Does not: change the weights, quantization or decoding settings - only the template
+# Reasoning: the stock ollama template gave 0/10 structured tool calls on fc-01, this one
+#       9/10 correct end to end (details below).
 #
 # why: the ollama library template for phi4-mini is malformed for tool calling
 # (ollama issue #9437). it dumps tools in wrapped openai format, renders past
