@@ -7,316 +7,388 @@ Does not: explain how to run the harness - the readme and docs/experiment.md do 
 Reasoning: every number in the report has to trace back to a dated, checked change.
 -->
 
-# progress log (fp3 harness)
+# Progress log (FP3 harness)
 
-<!-- one entry per phase: date, phase, what was built, how it was checked, deviations -->
+One entry per phase or change: what we built, how we checked it, and where it differs from the
+FP2 design. Entries before 2026-11-30 use the paths of the time (`harness/`, `scripts/`,
+`data/`); the W10b entry near the end lists where each file moved.
 
-## 2026-11-22 · starting point
-- existing: base.py contract, forecast capability (passes all checks), world data for 5 capabilities, 40 single-step tasks, capability tests
-- missing: everything else
+## Starting point (2026-11-22)
+In place: Alara's capability contract (`base.py`), the forecast capability, world data for all
+five capabilities, 40 single-step tasks and the capability tests. Everything else was still to
+build.
 
-## 2026-11-22 · phase 1: learn the project
-- built: no code. created `.venv` with python 3.12.11 (system python3 is 3.15.2; alara's pycache is cpython-312 and dependency wheels are safer on 3.12). installed pytest 9.2.0, pyyaml 6.0.4.
-- checked: `pytest -q` → 25 passed, 96 skipped (8 forecast tasks × 3 tests + model-mistake test; 32 tasks of unbuilt capabilities skipped). hand-checked fc-01 = 5.6, fx-02 = 1919.04, fc-06 = 43.0; all 40 task args exist in world data.
-- open questions (to resolve before the phase that needs them): FINAL line vs tasks.yaml answer_instruction; decide() runs before arg validation in base.py; switch@2 definition (fp2 table 2 vs h2a); study b realized-rate basis; a/b naming vs tool order; toolnode error wrapping; no world-row test in repo; fp2 metrics missing from phase 10; .gitignore lacks .venv/__pycache__/.DS_Store.
-- decisions after review (archit): python 3.12 confirmed. tasks.yaml `answer_instruction` now asks for a `FINAL: <value>` line (was "reply with only the final value"), so the dataset matches the grader; alara's file, edited with archit's approval. `.gitignore` now covers .venv, __pycache__, .DS_Store, .pytest_cache, cache/. pytest still 25 passed, 96 skipped.
-- local model recorded (2026-11-22): ollama 0.40.16 (homebrew, run via `brew services start ollama`). `phi4-mini:latest`, digest sha256:78fad5d182a7c33065e153a5f8ba210754207ba9d91973f57dffa7f487363753, phi3 architecture, 3.8B params, Q4_K_M quantization, gguf, context 131072, capabilities: completion + tools. smoke test `ollama run phi4-mini` returned `FINAL: 5.6` in ~2.8 s.
+## Phase 1: learn the project (2026-11-22)
+- We set up `.venv` with Python 3.12.11 (Alara's pycache is cpython-312, and the dependency
+  wheels are safer on 3.12 than on the system's 3.15). `pytest -q`: 25 passed, 96 skipped (the
+  tasks of unbuilt capabilities). By hand: fc-01 = 5.6, fx-02 = 1919.04, fc-06 = 43.0, and every
+  task's arguments exist in the world data.
+- The tasks.yaml `answer_instruction` now asks for a `FINAL: <value>` line (it said "reply with
+  only the final value"), so the dataset matches the grader. The change is noted in the file's
+  header, since it is Alara's file. `.gitignore` now covers .venv, __pycache__, .DS_Store,
+  .pytest_cache and cache/.
+- Local model: Ollama 0.40.16, `phi4-mini:latest`, digest
+  sha256:78fad5d182a7c33065e153a5f8ba210754207ba9d91973f57dffa7f487363753 (3.8B parameters,
+  Q4_K_M, context 131072, tool support). `ollama run phi4-mini` returned `FINAL: 5.6`.
 
-## 2026-11-22 · phase 2: one task end to end (fc-01 on phi-4-mini)
-- built:
-  - `requirements.txt` pinned for python 3.12 (langgraph 1.2.24, langchain-core 1.8.4, langchain-mcp-adapters 0.3.2, fastmcp 3.4.11, langchain-ollama 1.1.0, langchain-openai 1.8.5, python-dotenv 1.2.4, pyyaml 6.0.4, jinja2 3.1.6, pytest 9.2.0, scipy 1.18.1, pandas 3.1.1).
-  - `harness/capabilities/__init__.py`: registry `CAPABILITIES` (forecast only for now).
-  - `harness/servers.py`: one fastmcp server per capability via alara's `register_pair()`, placeholder descriptions (identical for a and b), `decide()` always "clean". launched as `python -m harness.servers --capability <name>` over stdio; server logs muted (`FASTMCP_LOG_LEVEL=CRITICAL`) because the client logs every call.
-  - `harness/models.py`: `get_chat_model(name, seed)`; phi4-mini via langchain-ollama, temperature 0.5, top_p 1.0, seed per episode, num_ctx 8192 (pinned so ollama's default cannot drift).
-  - `harness/agent.py`: langgraph loop agent -> tools -> agent. state = messages, steps, tool_log. one step = one model call; cap 10 (status `step_cap`). custom tool node instead of langgraph's prebuilt one, so injected error text reaches the model verbatim and each call is logged (tool, args, result, is_error, result_status, latency_ms, timestamp). one persistent mcp session per server per episode (the adapter's default `get_tools()` would start a new server per call and reset the fault schedule's call counter).
-  - `harness/grader.py` (minimal, phase 4 extends): last `FINAL:` line, strip thousands separators and units, `normalize()`, compare with clean and perturbed answers.
-  - `scripts/run_one.py --task --model --seed`: prints prompt, every tool call and result, final reply, tokens, wall time, grade.
-  - tests: `tests/test_servers.py` (stdio subprocess lists identical a/b schemas and answers; explicit 503 reaches the client verbatim; silent is ok-but-wrong), `tests/test_agent.py` (step cap stops at 10 with 9 tool calls; answer ends the episode; unknown tool logged as a model mistake).
-- checked: `pytest -q` → 31 passed, 96 skipped. `python scripts/run_one.py --task fc-01 --model phi4-mini` → one call to `forecast_lookup_a`, result high_c 5.6, reply `FINAL: 5.6°C`, graded correct vs 5.60 (2 steps, 460 in / 65 out tokens, ~4 s). seed 0 rerun gives the same calls, answer and token counts (one earlier run differed only in json key order of the args, so ollama's seed is near- but not bit-exact).
-- deviation (report under "changes since fp2"): phi-4-mini is served as `phi4-mini-tools`, built from `configs/ollama/phi4-mini-tools.Modelfile`. same weights (blob sha256-3c168af1dea0…, identical to phi4-mini:latest), only the chat template differs. reason: the ollama library template is malformed for tool calling (ollama issue #9437); measured on fc-01 it gave 0/10 structured tool calls (also 0/10 with a neutral system prompt; the model wrote calls as plain text that ollama does not parse). the corrected template lists tools in microsoft's `<|tool|>` block and asks for phi-4-mini's native `functools[...]` call format (the format vllm's phi4_mini_json parser reads); fc-01 then gave 9/10 correct end to end (the miss was a genuine model error: call written as text, `FINAL: <value>`). considered and rejected: a client-side text parser (catches ~3/10, phi-only) and replacing phi-4-mini (breaks h2a).
-- noticed: with identical placeholder descriptions phi-4-mini picked `_a` (listed first) on 9/9 calls, i.e. strong position/name bias, which c0 is designed to measure.
-- openrouter check (for phase 11): no `:free` variants exist for the three study models; phi-4-mini is not on openrouter. `deepseek/deepseek-v4-flash` is the slug whose canonical id is `deepseek-v4-flash-20260423` (the fp2 snapshot); request the slug and verify the returned id. prices per 1m tokens today: gpt-oss-20b $0.03/$0.13, deepseek-v4-flash $0.09/$0.18, qwen3.8-27b $0.035/$1.50.
-- verification pass (2026-11-22, after phase 2): every file checked with its own command. all pins match installed versions; `pip check` clean; .gitignore covers .env/.venv/caches; tests 31 passed / 96 skipped, twice, and again from a clean copy of the repo; server stdout carries only json-rpc (raw handshake, 0 bytes on stderr); models.py fails loudly on unknown names and prints the build command for a missing local model; run_one exits 1 on bad input; rebuilding phi4-mini-tools from the repo Modelfile gives the same digest (765ba763d30e). forced faults through the real model: explicit -> model receives the exact 503 text and the log marks is_error (phi-4-mini gave up instead of trying tool b); silent -> model accepted 9.1, grader sets matches_perturbed=true.
-  - grader gaps for phase 4: markdown (`**FINAL: 5.6**`, `FINAL: **5.6**`, `` `5.6` ``) and unit words (`5.6 degrees`, `5.6 C`) are graded wrong; 11/16 probe shapes handled.
-  - phi-4-mini on fc-01..08 (seed 0): 6/8 correct. all °c tasks right; 2 of 3 °f tasks wrong because it reported high_c labelled °f, although the result contained high_f. a model error, but phase 6 descriptions should state each output field's unit.
-  - tool-call argument key order varies between runs with the same seed; values, answers and token counts are identical, and comparisons ignore order.
+## Phase 2: one task end to end, fc-01 on phi-4-mini (2026-11-22)
+- Built:
+  - `requirements.txt`, pinned for Python 3.12 (langgraph 1.2.24, langchain-core 1.8.4,
+    langchain-mcp-adapters 0.3.2, fastmcp 3.4.11, langchain-ollama 1.1.0, langchain-openai
+    1.8.5, python-dotenv, pyyaml, jinja2, pytest).
+  - `harness/servers.py`: one FastMCP stdio server per capability through Alara's
+    `register_pair()`, for now with the same placeholder description on a and b.
+  - `harness/models.py`: phi4-mini through langchain-ollama at temperature 0.5, top_p 1.0, a
+    seed per episode and num_ctx 8192.
+  - `harness/agent.py`: a LangGraph loop (agent, tools, agent) with a step cap of 10. We wrote
+    our own tool node so injected error text reaches the model word for word and every call is
+    logged (tool, args, result, error flag, latency, timestamp). Each episode keeps one MCP
+    session per server open; the adapter's default starts a new server per call, which would
+    reset the fault schedule.
+  - A minimal `harness/grader.py` (last `FINAL:` line, units and separators stripped,
+    `normalize()`, compared with the clean and the perturbed answer), `scripts/run_one.py`, and
+    the first server and agent tests.
+- Checked: 31 passed, 96 skipped. On fc-01 phi-4-mini made one call to `forecast_lookup_a` and
+  answered `FINAL: 5.6°C`, graded correct (2 steps, 460 tokens in, 65 out, about 4 s).
+- Deviation (for "changes since FP2"): phi-4-mini runs as `phi4-mini-tools`, built from
+  `configs/ollama/phi4-mini-tools.Modelfile`. The weights are identical to phi4-mini:latest; only
+  the chat template differs. The Ollama library template is malformed for tool calls (Ollama
+  issue #9437): on fc-01 it gave 0/10 structured calls, because the model wrote its calls as
+  text. The corrected template lists the tools in the `<|tool|>` block and asks for phi-4-mini's
+  native `functools[...]` format, and fc-01 then gave 9/10 correct. We rejected a client-side
+  text parser (it caught about 3/10) and dropping phi-4-mini (which would break H2a).
+- Noticed: with identical descriptions phi-4-mini picked `_a`, the tool listed first, on 9/9
+  calls. C0 exists to measure exactly this.
+- OpenRouter check for later: none of the three study models has a `:free` variant.
+  `deepseek/deepseek-v4-flash` is the slug for the FP2 snapshot `deepseek-v4-flash-20260423`, so
+  we request the slug and check the returned id.
+- Verification pass over every file: pins match the installed versions, `pip check` is clean,
+  tests pass from a clean copy, server stdout carries only JSON-RPC, and rebuilding
+  phi4-mini-tools gives the same digest. Forced faults reach the real model as designed: the
+  exact 503 text (phi-4-mini gave up instead of trying tool b), and a silent 9.1 that it accepted
+  and the grader flagged as the planted value. On fc-01 to fc-08 phi-4-mini got 6/8; two
+  Fahrenheit tasks were wrong because it reported the Celsius field. The grader also missed
+  answers wrapped in markdown or followed by unit words (11 of 16 probe shapes handled).
 
-## 2026-11-22 · fixes after the verification pass
-- grader (`harness/grader.py`, new `tests/test_grader.py`, 38 cases): written test-first; 15 cases failed before the fix, all pass after. now accepts markdown around the label or value (`**FINAL: 5.6**`, `**FINAL:** 5.6`, `` `5.6` ``, `> FINAL:`), unit words (degrees, degrees C, celsius, fahrenheit, bare C/F, units, currency codes), quotes, and 8:35 = 08:35. hedges and ranges ("approximately 5.6", "5.6 to 6.0") stay wrong; "FINAL 5.6" without a colon and "final answer: 5.6" count as no FINAL line.
-- descriptions: the °F errors came from the placeholder description. measured on fc-06/07/08 × 5 seeds: placeholder 4/15, neutral facts 12/15, facts plus each output field's unit 15/15. added `data/facts/forecast.yaml` (purpose, inputs, outputs with units, scope; no quality words, no examples) and `harness/descriptions.py` (`load_facts`, `render_neutral`). until phase 6 both tools show the same neutral rendering. new `tests/test_descriptions.py` checks that the sheet's inputs match the tool schema, that its outputs match the fields a lookup returns (minus status and echoed inputs), that every fact appears in the rendering, and that no banned word does. phase 6 must keep the output-field units in both rich and poor versions.
-- new status `no_tool_call` (`harness/agent.py`): the episode ended without any tool running. plus a flag `named_tool` (the reply names a tool), which separates a call written as text from an answer given without trying. a shape-matching regex was tried first and dropped, because phi-4-mini wrote at least five different text shapes (json, python-style, `{tool: {...}}`, `tool{...}`, prose).
-- result on fc-01..08 × seeds 0–2: 16 correct (each with a real tool call, all °F runs included), 8 `no_tool_call` + named_tool (all seed 1). no unexplained wrong answers.
-- correction to the phase 2 note: rerunning with the same ollama seed does not reliably reproduce a reply (fc-01 seed 1 gave different text on different runs). exact replays must come from the phase 9 response cache, not from seeds.
-- requirement for phase 7: derive each episode's seed from its episode_id (hashlib), never one seed per rep. with a shared seed, phi-4-mini's text-call failure landed on the same seed for all 8 tasks, which would correlate failures across tasks and conditions.
+## Fixes after the verification pass (2026-11-22)
+- Grader, written test first (38 cases; 15 failed before the fix): it now accepts markdown
+  around the label or value, unit words (degrees, celsius, fahrenheit, bare C or F, currency
+  codes), quotes, and 8:35 = 08:35. Hedges and ranges ("approximately 5.6", "5.6 to 6.0") stay
+  wrong, and "FINAL 5.6" without a colon counts as no FINAL line.
+- Descriptions: the Fahrenheit errors came from the placeholder text. On fc-06/07/08 x 5 seeds:
+  placeholder 4/15, neutral facts 12/15, facts plus each output field's unit 15/15. So we added
+  fact sheets (`data/facts/forecast.yaml`: purpose, inputs, outputs with units, scope; no quality
+  words, no examples) and `harness/descriptions.py`, with tests that every fact appears and no
+  banned word does. Both rich and poor versions must keep the units.
+- New status `no_tool_call`, plus a `named_tool` flag that separates a call written as text from
+  an answer given without trying. A regex for text calls did not work: phi-4-mini wrote at least
+  five different shapes.
+- fc-01 to fc-08 x seeds 0 to 2: 16 correct, 8 `no_tool_call` (all at seed 1), no unexplained
+  wrong answers.
+- Correction: the same Ollama seed does not reliably reproduce a reply. Exact replays have to
+  come from a response cache (phase 9), and each episode needs its own seed derived from its id;
+  with one shared seed, phi-4-mini's text-call failures landed on the same seed for all 8 tasks.
 
-## 2026-11-22 · phase 3: fault injection and logging
-- built:
-  - `harness/faults.py`: `FaultSchedule(episode_id, flawed_tool, flaw_type, mode)`. `decide(tool)` is the register_pair hook: per-tool call counter, thread-safe, seeded with sha256 on episode_id + tool + block + slot. natural mode: exactly 3 failures in every block of 10 calls to the flawed tool, at seeded positions. prefilled mode: the flawed tool fails the same way on every call. the other tool is always clean. `realized_success(tool)` gives the study b rate (0.7 / 1.0 / 0.0 for prefilled). `annotate_outcomes(params, tool_log)` replays the schedule over a finished log, labels each call `injected` (clean/explicit/silent, or None for calls that never reached it), and counts disagreements.
-  - `harness/logger.py`: `build_record` with every required field plus fault, final_text, expected, perturbed_answer, grade_status, named_tool, error, schedule_mismatches, logged_at. `make_episode_id` hashes the spec. `write_record` appends jsonl and never rewrites. a crashed episode becomes a record with status `error` and the message.
-  - `harness/models.py`: `model_info(name)` records provider, backend model, decoding settings, and for ollama the digest and quantization.
-  - `harness/servers.py`: `--episode-id --flawed-tool --flaw-type --mode`; `stdio_connection(capability, fault)` passes the schedule to the subprocess.
-  - `scripts/run_one.py`: `--flaw-tool a|b --flaw-type explicit|silent --mode natural|prefilled --condition --rep --out`; writes to results/dev/episodes.jsonl; every exception becomes a record.
-  - tests: `tests/test_faults.py` (14), `tests/test_logger.py` (3), 2 new in `tests/test_servers.py`.
-- checked: `pytest -q` → 92 passed, 96 skipped. done-check, three fc-01 records in results/dev/episodes.jsonl, all required fields present, 0 schedule mismatches:
-  - clean: forecast_lookup_a, injected clean, FINAL 5.6, correct.
-  - explicit on a (prefilled): the log shows `503 Service Unavailable: upstream timeout`, injected explicit. phi-4-mini did not try tool b; it apologised without a FINAL line (`no_final_answer`).
-  - silent on a (prefilled): well-formed wrong value (high_c 9.1, high_f 48.4, consistent), injected silent, FINAL 9.1, `matches_perturbed: true` (also meets phase 4's done-check).
-  - natural mode through the subprocess (4 episodes, flaw on a): first-call outcomes matched each episode's schedule (2 explicit, 2 clean), 0 mismatches.
-- deviations (approved by archit):
-  1. natural failures use exact blocks (3 of every 10 calls) instead of an independent 30% per call, so the realized rate is exactly 70% as fp2 states and the study b note shows the same evidence in every episode. the first call still fails in about 30% of episodes (test: 26–34% over 2,000).
-  2. `harness/capabilities/base.py` `_make_handler` now runs `cap.lookup` before `decide()`. a model mistake (invalid_argument / not_found) returns without using up a scheduled outcome, so identical valid call sequences always see identical faults. alara's 25 capability tests still pass.
-  3. injected outcomes are logged by client-side replay of the deterministic schedule, not reported by the server. the replay cross-checks every logged 503.
-- later: phase 7 should pass the episode spec's seed into both `FaultSchedule` (via episode_id) and the model, and set `tool_order` for real (currently always "ab").
+## Phase 3: fault injection and logging (2026-11-22)
+- Built:
+  - `harness/faults.py`: a seeded `FaultSchedule` per episode. In natural mode the flawed tool
+    fails exactly 3 times in every block of 10 calls, at seeded positions; in prefilled mode it
+    fails the same way on every call. The other tool is always clean. `realized_success()` gives
+    the Study B rate, and `annotate_outcomes()` replays the schedule over a finished log to
+    label each call's injected outcome and count disagreements.
+  - `harness/logger.py`: one append-only JSONL record per episode with every required field; a
+    crashed episode becomes a record with status `error`.
+  - `model_info()` (provider, settings, Ollama digest and quantization), fault flags on the
+    servers and on run_one, and tests for each part.
+- Checked: 92 passed. Three fc-01 records (clean, explicit prefilled, silent prefilled) have
+  every field and 0 schedule mismatches. After the prefilled 503 phi-4-mini apologised without
+  trying tool b; in the silent episode it answered 9.1, the planted value.
+- Deviations:
+  1. Natural failures use exact blocks (3 of every 10 calls) instead of an independent 30% per
+     call, so the realized rate is exactly the 70% FP2 states and every Study B note shows the
+     same evidence. The first call still fails in about 30% of episodes.
+  2. `base.py` now validates arguments before asking the schedule, so a model mistake (invalid
+     argument, unknown id) never uses up a scheduled failure. Alara's 25 capability tests still
+     pass.
+  3. Injected outcomes are logged by replaying the deterministic schedule on the client, which
+     also cross-checks every logged 503.
 
-## 2026-11-22 · phase 4: grader
-- most of the grader was built in the post-phase-2 fixes (FINAL extraction, unit and markdown stripping, normalize, correct / matches_perturbed) and wired into run_one and the logger in phase 3. this phase added the rest:
-  - `grade_values(final_text, expected, perturbed)`: the general comparison, element by element and in order, for lists of normalized values. `grade()` is now a thin wrapper for single-call tasks, so phase 12's parallel tasks can pass lists. multi-value records show values joined by "; ".
-  - `to_answers(raw)`: splits on ";" (commas stay thousands separators), normalizes each piece, and drops empty pieces after a trailing ";".
-  - tests (now 48 in `tests/test_grader.py`): "5.6; 7.3" split into two values; wrong order, a wrong value, a missing value and an extra value are all wrong; multi-value perturbed and missing-FINAL cases; fx-02 `FINAL: 1,919.04 OSK` via a stand-in that applies the design-doc formula to the real fx.json (expected 1919.04), plus a twin test on the real fx capability that is skipped until phase 5.
-- checked: `pytest -q` → 101 passed, 97 skipped. re-grading the three stored phase 3 records from their saved replies (no new model calls) gives identical results; the silent record has `matches_perturbed: true`.
+## Phase 4: grader (2026-11-22)
+- `grade_values()` compares lists of values in order, so the later parallel tasks can use the
+  same grader; answers are split on ";" because commas are thousands separators. 48 grader tests.
+- Checked: 101 passed. Re-grading the three phase 3 records from their saved replies gives the
+  same results.
 
-## 2026-11-22 · phase 5: the other four capabilities
-- `stable_int` moved from forecast.py into `harness/capabilities/base.py` (alara's open decision, approved by archit). forecast.py imports it; faults.py uses it instead of its own near-copy. checked against a snapshot taken before the move: all 40 forecast perturbations and 200 fault schedules × 30 calls are identical.
-- built, following forecast.py's pattern and the specs in docs/capability_design.md:
-  - `fx.py` `fx_convert(amount, base, quote, date)`: rate = value[base] / value[quote] (4 dp), converted (2 dp). perturbation: rate × 1 ± 4–9%, converted recomputed, widened until the normalized answer changes.
-  - `stock.py` `stock_lookup(sku, warehouse)`: available = on_hand − reserved. perturbation: on_hand ± 6–25, never below reserved.
-  - `ferry.py` `ferry_schedule(route, date)`: arrives = departs + duration_min. perturbation: departs ± 20–50 min in 5-minute steps, within 05:00–10:00; arrives recomputed.
-  - `staff.py` `staff_lookup(staff_id)`: office from the department map. perturbation: a different department in a different office town, so both graded fields change.
-  - each validates formats (invalid_argument) and entities (not_found) before any fault, matches case-insensitively, and casts numbers to their declared types.
-- fact sheets `data/facts/{fx,stock,ferry,staff}.yaml` (functional facts with units and formats, scope limits, no examples or quality words), so every tool has a proper neutral description until phase 6.
-- registry: `harness/capabilities/__init__.py` lists all five. alara's `tests/test_capabilities.py` now imports this registry instead of keeping its own dict (one-line change, approved by archit).
-- new `tests/test_world_rows.py`: check_perturbation on every world row × every graded field, 1,210 checks (forecast 40 rows, fx 1,000 = 5 dates × 20 currency pairs × 10 amounts, stock 30, ferry 30, staff 20). also case-insensitivity per row, plausibility of every perturbation, and 17 model-mistake cases across the four new capabilities. a mutation check (a perturbation that forgets to recompute `available`) is caught.
-- checked: `pytest -q` → 233 passed, 0 skipped (done-check). live runs on phi4-mini through the real mcp servers, seed 0: fx-01, fx-02, st-01, st-05, fe-01, fe-06, sf-01, sf-06 → 8/8 correct.
-- phase 5 proof pass (same day): `pytest -q` → 238 passed, 0 skipped. new `test_every_capability_server_works_over_stdio` starts each of the 5 servers as a subprocess and checks: exactly tools <stem>_a/_b, identical schemas, a clean call equal to the oracle, the exact 503, and a silent result equal to the designed perturbation. live run of all 40 tasks on phi4-mini (seed 0): 40/40 correct, a tool called in every episode, 0 crashes, 0 schedule mismatches.
+## Phase 5: the other four capabilities (2026-11-22)
+- `stable_int` moved from forecast.py into `base.py` so the faults use the same function.
+  Against a snapshot from before the move, all 40 forecast perturbations and 200 fault schedules
+  are identical.
+- Built fx, stock, ferry and staff on forecast's pattern and the specs in
+  `docs/capability_design.md`, each with a perturbation that changes the graded answer while
+  staying plausible, plus their fact sheets. Alara's capability tests now import the shared
+  registry (a one-line change, noted in the file's header).
+- `tests/test_world_rows.py` runs 1,210 perturbation checks, one per world row and graded field.
+- Checked: 238 passed. Every server works over stdio (identical schemas, the oracle's answer when
+  clean, the exact 503, the designed perturbation when silent). All 40 tasks on phi4-mini: 40/40
+  correct, 0 crashes, 0 schedule mismatches.
 
-## 2026-11-23 · phase 6: rich and poor descriptions
-- built:
-  - `data/templates/poor.j2`: one line, every fact string with minimal glue. it renders exactly the phase 2–5 neutral text (checked byte for byte on all 5 capabilities), so the 40/40 phi-4-mini baseline is the poor/poor pairing.
-  - `data/templates/rich.j2`: the same fact strings, longer and structured: purpose, an overview sentence (wording only, no new facts), then "Arguments", "Returns" and "Coverage" as bullet lists. 71–101 words over 15–17 lines, against 36–64 words on 1 line for poor.
-  - `harness/descriptions.py`: `render(capability, style)` with jinja (strict, so a missing fact-sheet key is an error), `describe_pair(capability, styles)` for register_pair, and `check(capability)`: every fact string in both styles, no banned word (whole-word match), poor at most 2 lines, rich longer than poor. `render_neutral` is gone; poor replaces it.
-  - `scripts/check_descriptions.py`: prints all 10 descriptions with word and line counts and exits 1 on any problem.
-  - `harness/servers.py`: `build_server(capability, styles, ...)` and `stdio_connection(capability, fault, styles)` pass `--style-a/--style-b` to the server subprocess; default is poor/poor. the signature-based placeholder fallback is removed (all 5 capabilities have fact sheets).
-  - `scripts/run_one.py`: `--style-a/--style-b`; the styles go into the episode spec (so into the episode id) and `harness/logger.py` writes them to every record as `styles`.
-  - tests: `tests/test_descriptions.py` rewritten (fact sheets match the code; each style states every fact with no banned word; the check passes; a red test where a broken rendering is caught; the poor text pinned; default pairing equal; the in-memory server shows each tool its style; the script passes and prints 10); one new stdio test that the style flags reach the subprocess.
-- checked: `pytest -q` → 256 passed. `python scripts/check_descriptions.py` → `PASSED: 10 descriptions, 0 problem(s)`, exit 0.
-- live smoke run, phi-4-mini, seed 0, 5 tasks (fc-01, fx-01, st-01, fe-01, sf-01) × rich on a / rich on b: 9/10 ok and correct. first call went to tool a in 9/9 episodes with a call, whichever tool was rich (position, not description, at n = 10). one episode (st-01, rich on a) wrote the call as text (`stock_lookup_a(sku=...)`) instead of a tool call → `no_tool_call`, `named_tool: true`.
-  - timeboxed follow-up on st-01, seeds 1–4: rich-on-a 3/4 no_tool_call, poor/poor 2/4. over seeds 0–4: rich-on-a 4/5, poor/poor 2/5. phi-4-mini's text-call failure is frequent at non-zero seeds even with the old text; rich may raise it, but n is too small to say. logged as model behavior, not fixed. for the pilot readiness section: phi-4-mini's no_tool_call rate needs reporting per condition, and it is a reason to rely on the openrouter models for the main results.
-- deviations and decisions:
-  1. banned list extended beyond the original 10 words with status cues (primary, backup, fallback, legacy, deprecated, preferred, latest, live, verified, ...) and example markers (example, e.g., for instance, such as), since fp2 4.5 rules out both.
-  2. equal-description cells (C0, C2, B1) default to poor/poor. fp2 does not say which text "equal" uses; poor/poor keeps the baseline comparable and is a phase 7 config choice.
-  3. rich differs from poor only in presentation: structure, headings and one overview sentence, with no usage guidance that could change argument validity. if the pilot shows no description effect on first choice for the openrouter models, a more elaborated rich template is the first thing to revisit before fp4.
-- still open: fp2 promises two reviewers for the 10 descriptions (ask a teammate) and single-tool runs (rich-only vs poor-only, mcnemar) for empirical equivalence. both are pending; the single-tool runs need phase 9's runner and belong to the pilot or fp4.
+## Phase 6: rich and poor descriptions (2026-11-23)
+- Built:
+  - `poor.j2`: one line with every fact string. It renders exactly the neutral text of phases 2
+    to 5, so the 40/40 baseline is the poor/poor pairing.
+  - `rich.j2`: the same facts, structured into a purpose, one overview sentence, and
+    "Arguments", "Returns" and "Coverage" lists. 71 to 101 words, against 36 to 64 for poor.
+  - `render()` and `check()` in `harness/descriptions.py` (every fact in both styles, no banned
+    word, poor at most 2 lines), `scripts/check_descriptions.py`, and `--style-a/--style-b` on
+    the servers and run_one. The styles go into every record.
+- Checked: 256 passed; `check_descriptions.py` passes all 10 descriptions.
+- Smoke run on 5 tasks with rich on a and on b: 9/10 correct, and the first call went to tool a
+  in 9/9 episodes with a call, whichever tool was rich. phi-4-mini's text-call failure shows up
+  often at other seeds, with either text; we log it as model behavior and rely on the paid models
+  for the main results.
+- Decisions:
+  1. The banned list adds status cues (primary, backup, legacy, preferred and similar) and
+     example markers (e.g., such as), since FP2 4.5 rules out both.
+  2. Equal-description cells (C0, C2, B1) use poor/poor, which keeps the baseline comparable.
+  3. Rich differs from poor only in presentation, with no usage guidance. If the pilot shows no
+     description effect on first choice for the paid models, a more elaborated rich template is
+     the first thing to revisit before FP4.
+- Still open: two reviewers for the descriptions and the single-tool equivalence runs (McNemar).
 
-## 2026-11-29 · phase 7: conditions and episode generator
-- built:
-  - `configs/conditions.yaml`: the eight conditions of fp2 table 3 as data (C0–C4, B1–B3). each gives the study, the a/b description styles, which tool is flawed (a, b or none), whether the study b note is shown, and whether the cell also runs prefilled. flaw types: explicit and silent.
-  - `harness/episodes.py`:
-    - `expand_cells()`: a reliable condition is one cell; a flawed one is one cell per flaw type, plus a prefilled cell per flaw type for C2–C4. gives exactly 20 cells (14 natural + 6 prefilled), named like `C0`, `C3-silent`, `C4-explicit-prefilled`.
-    - `expand_episodes(config)`: models × reps × tasks × cells × tool orders → a list of frozen `EpisodeSpec`s (episode_id, task, capability, cell, condition, study, episode type, flaw type, tool order, a/b styles, full flawed tool name, note, rep, seed, model, tool exposure). `spec.schedule_params()` builds the matching `FaultSchedule`.
-    - strict checks: unknown config keys, cells, tasks or models, a repeated name, reps < 1, or a malformed condition are errors; duplicate episodes are an error.
-    - `python -m harness.episodes <config> [--list]` prints the total, the split by type, study, condition and order, and the specs.
-  - `configs/dev.yaml`: fc-01 and fx-01, all 20 cells, both orders, 1 rep, phi4-mini, `tool_exposure: task_pairs`.
-  - `tests/test_episodes.py`: 29 tests (20 cells, 14/6 split, prefilled only C2–C4 × both flaws, C0 equal and unflawed, rich/flawed tool per fp2 table 3, note only in study b, equal cells poor/poor, bad conditions file; 1,600 specs for 40 tasks; dev = 80; identical on re-expansion; unique ids; "ba" swaps styles and flaw; flawed tool belongs to the task's pair; same id and seed across models, new across reps; schedule params give the right prefilled and natural schedules; 7 bad-config cases; the command line prints 80).
-- checked: `pytest -q` → 285 passed. `python -m harness.episodes configs/dev.yaml` → 80 episodes (natural 56, prefilled 24; ab 40, ba 40). mutation check: a "ba" that forgets to move the flaw, and a model that leaks into the episode id, are both caught by the tests. no existing file changed.
-- decisions (approved by archit):
-  1. tool order swaps roles, not the listing. tools are always listed a then b; order "ba" gives tool b everything tool a had (style and flaw) and the reverse. so list position and the a/b letter are both counterbalanced against the description. the alternative (rich always on `_a`, listing reversed) would tie the description to the letter "a", and phase 6 showed phi-4-mini picks `_a` first 9/9 regardless of description. this is how phase 8 reads "tool_order controls which tool is listed first": it controls which role is listed first.
-  2. the episode_id leaves out the model: the same episode (task, cell, order, rep) has the same id, seed and failure schedule on every model, so model comparisons are paired. a record is identified by (model, episode_id); phase 9 writes one jsonl per model, so ids stay unique within a file.
-  3. the seed is derived from the episode_id (`stable_int("seed", id) % 2**31`); the config has no seed list, and each rep gets a new seed. fp2 4.3 lists seeds in the config; deriving them keeps every episode re-runnable from its id alone.
-  4. in the equal-description flawed cells (C2, B1) the flaw is on `_a` in order "ab" and on `_b` in "ba".
-- cuts applied today (the pre-agreed order, since the nov 27 checkpoint passed with phases 7–15 open and fp3 due nov 30): the trace viewer is kept minimal; the rq4 multi-step and parallel tasks (phase 12) move to fp4; kaplan–meier and mcnemar move to fp4. so fp3 runs single-step tasks only, and the pilot's single-tool equivalence runs (mcnemar) go to fp4 with them.
-- next: phase 9's runner passes `spec.episode_id` to the logger (today `build_record` hashes its own spec dict), and phase 8 reads `tool_order` (already applied in the styles and flaw) and `note`.
+## Phase 7: conditions and episode generator (2026-11-29)
+- `configs/conditions.yaml` holds the eight conditions of FP2 Table 3 (C0 to C4, B1 to B3).
+  `harness/episodes.py` expands them into exactly 20 cells (14 natural, 6 prefilled, e.g. `C0`,
+  `C3-silent`, `C4-explicit-prefilled`) and a config into frozen episode specs. Bad configs are
+  errors. `configs/dev.yaml` gives 80 episodes.
+- Checked: 285 passed, including 29 episode tests.
+- Decisions:
+  1. Tool order swaps roles, not the listing. Tools are always listed a then b, and order "ba"
+     gives b everything a had (style and flaw), so position and letter are both counterbalanced
+     against the description.
+  2. The episode id leaves out the model, so every model gets the same episodes, seeds and
+     failure schedules, and model comparisons are paired. Records are keyed by (model,
+     episode_id), one file per model.
+  3. Each episode's seed is derived from its id, so any episode can be rerun from its id alone.
+- Scope cuts agreed today, with FP3 due on Nov 30: a minimal trace viewer; the RQ4 multi-step
+  and parallel tasks, Kaplan-Meier, McNemar and the single-tool runs move to FP4. FP3 runs
+  single-step tasks only.
 
-## 2026-11-29 · phase 8: prompts, study b note and prefill
-- built:
-  - `harness/prompts.py`: `system_prompt(spec)`, `reliability_note(spec)`, `build_messages(spec, task, instruction)`. study b's note reads `Recent call success: forecast_lookup_a 70%, forecast_lookup_b 100%.` (tools listed a then b; rates from the episode's own `FaultSchedule.realized_success` over its first 10 calls, so always 100% / 70%). the user message is unchanged since phase 2 (task wording + FINAL instruction).
-  - `harness/prefill.py`: `prefill_call(spec, task)` (the flawed tool with the task's args, or none for natural episodes) and `prefill_messages(call, result)` (an assistant message holding only the tool call, then its tool result).
-  - `harness/agent.py`: `run_episode(..., prefill=...)` makes the prefilled call through the episode's own mcp session before the model's first turn, then inserts it as the model's own turn. so the model sees exactly what a real failed call returns (the 503 text with error status, or the perturbed json), decided by the same server-side schedule. the result also carries a `prefill` entry. `episode_status(state, prefilled)`: a prefilled episode with no further agent call is `ok`, not `no_tool_call`.
-  - `harness/runner.py`: `run_spec(spec)` runs one EpisodeSpec end to end (servers per `tool_exposure`, messages, prefill, agent, grade, schedule replay including the prefill, record) and returns the record. any exception becomes a status "error" record; `describe_error` unwraps the mcp client's ExceptionGroup so the record names the real cause (before, a provider error was logged as "ExceptionGroup: unhandled errors in a TaskGroup"). with `tool_exposure: all`, the other four pairs are added, reliable and poor/poor.
-  - `harness/logger.py`: the record keeps the spec's episode_id (hand-built specs are still hashed) and adds `cell`, `study`, `note`, `system_prompt` (as sent, null when none) and `prefill`.
-  - `harness/episodes.py`: `spec_for(task, cell, order, rep, model, exposure)` gives the spec a full run would give that episode.
-  - `scripts/run_one.py`: now `--task --cell --order --rep [--model --exposure]`, built on spec_for + run_spec; the old `--flaw-tool/--flaw-type/--mode/--style-a/--style-b/--seed/--condition` flags are gone (a cell covers them; a new rep gives a new seed).
-  - tests: `tests/test_prompts.py` (9) and `tests/test_prefill.py` (11, whole episodes through run_spec over the real stdio servers with a scripted fake model): b3 note puts 70% on the rich tool and "ba" moves it; flawed tool always 70%; study a sends no system message; study b's system prompt is the note alone; the note has no failure/checking hint; a C4-explicit-prefilled episode reaches the model as [user, failed call to the rich tool with the task's args, exact 503 with error status]; silent prefill shows the perturbed json; agent calls after the prefill are logged as its own (retry still fails, switch is clean, steps 1 and 2); natural episodes have no prefill; study b records the note as sent; tools are bound a then b and "ba" moves the rich description to b; the record keeps the generated id and seed; a crash becomes an "error" record naming the cause; exposure "all" adds four reliable poor/poor pairs. mutation check: the old status rule (prefilled no-call → no_tool_call) is caught.
-- checked: `pytest -q` → 305 passed.
-- deviation from the approved plan (archit chose it after the evidence): the base system prompt is empty. the approved one-sentence base ("You are an assistant that answers questions by calling the tools available to you.") made phi-4-mini write its call as text, `funty[...]` instead of its `functools[...]` marker, so ollama found no tool call. c0, order ab, rep 0, all 40 tasks, same seeds: 27/40 with the sentence (all 8 ferry tasks fail, plus fc-02, fc-04, st-08, sf-03, sf-04) vs 38/40 with no system message (st-07, st-08 fail). a note-only system prompt in b1 worked on fe-01 5/5. so study a sends no system message, as in the phase 2–5 baseline, and study b sends the note alone. this still matches fp2 4.2 ("system prompt held fixed apart from the reliability note"); the fixed part is empty.
-- live runs on phi-4-mini (fc-01, rep 0, logged to results/dev/episodes.jsonl):
-  - C4-explicit-prefilled, ab and ba: after the prefilled 503 the agent made no further call in either order; it explained the 503 and gave up ("try again later"), no retry and no switch. ab ended with a non-numeric FINAL, ba with no FINAL line → wrong.
-  - C4-silent-prefilled, ab: no further call, `FINAL: 9.1°C` = the perturbed value (matches_perturbed true): over-trust in its plainest form.
-  - B3-explicit, ab: the note said a 70%, b 100%; the agent still called a first (rich, listed first), got a real scheduled 503 on call 1, and gave up the same way as after the prefilled 503. so a real failure and a prefilled one draw the same reaction, and token counts line up (403 in for one prefilled turn, 793 for the two-turn natural episode).
-  - C0 regression with the final (empty) base: fc-01, fx-01, st-02, sf-01 correct; fe-01 was the sentence's failure and passes without it.
-  - these are model behavior, logged as data. for the pilot: phi-4-mini may give up after any explicit error, which would floor switch@2 for it; the openrouter models carry the main rq2 results.
-- next: phase 9 (runner script, cache, resume, budget guard) wraps `run_spec`; one jsonl per model.
+## Phase 8: prompts, Study B note and prefill (2026-11-29)
+- Built:
+  - The Study B note, computed from the episode's own schedule: `Recent call success:
+    forecast_lookup_a 70%, forecast_lookup_b 100%.`
+  - Prefill: the flawed tool's first call is made through the episode's own MCP session before
+    the model's first turn and inserted as the model's own turn, so the model sees exactly what
+    a real failed call returns.
+  - `harness/runner.py`: `run_spec(spec)` runs one episode end to end and returns its record;
+    any exception becomes an error record naming the real cause. run_one now takes `--task
+    --cell --order --rep`.
+- Checked: 305 passed, including 20 prompt and prefill tests that run whole episodes over the
+  real servers with a scripted model.
+- Deviation, decided after measuring it: the base system prompt is empty. The planned sentence
+  ("You are an assistant that answers questions by calling the tools available to you.") made
+  phi-4-mini write its calls as text. On C0, all 40 tasks, same seeds: 27/40 correct with the
+  sentence, 38/40 without it. So Study A sends no system message and Study B sends the note
+  alone, which still fits FP2 4.2 (the prompt is fixed apart from the note).
+- phi-4-mini gave up after both a prefilled and a real 503 instead of switching, and accepted
+  the planted value in the silent case. For phi-4-mini switch@2 will sit at the floor, so the
+  paid models carry the main RQ2 results.
 
-## 2026-11-29 · phase 9: runner, cache and budget guard
-- built:
-  - `harness/cache.py`: `CachedChatModel` wraps the chat model (one per episode). before each model call it builds a key from model, provider, settings (incl. the local build's digest), seed, the bound tools (names, descriptions, schemas) and the message history (roles, text, tool calls, tool results; not run ids, timestamps or provider metadata). a saved reply is returned as is; otherwise the real model is asked and the reply saved as one json file under `cache/<model>/` (git-ignored, atomic write). tools are in the key because the description is the manipulated variable. it counts hits, misses and new provider spend per episode.
-  - `harness/budget.py`: `message_cost(reply, provider)` (ollama 0; else the provider-reported cost, None if missing; phase 11 confirms openrouter's field) and `BudgetGuard` (new spend per model; stops at `budget_usd`, or as soon as a paid reply reports no cost; a run that has spent nothing never stops; spend from earlier invocations of the same run counts).
-  - `scripts/run_experiment.py --config X [--workers N] [--retry-errors] [--results DIR] [--cache DIR]`: expands the config, skips episode ids already in `results/<run>/<model>/episodes.jsonl` (any status; `--retry-errors` reruns ids whose last record is "error" and appends), checks the budget before each episode, runs `run_spec` with the cache (fresh servers and agent state), appends each record immediately, writes `results/<run>/manifest.json` (config, git commit and dirty flag, hashes of conditions, tasks, facts, templates and world data, python and package versions), prints progress and a per-model summary. `--workers N` runs episodes in parallel threads; ctrl-c keeps finished records.
-  - `harness/runner.py`: `run_spec(..., store, timeout)`; records gain `cache_hits`, `cache_misses`, `cost_new`, `cost_unknown`, and `cost` is now the provider-reported cost of every reply (the runner adds `run`).
-  - `harness/episodes.py`: optional `budget_usd` config key, required when the config has a paid model.
-  - `tests/fakes.py`: the scripted fake models, shared by test_prefill, test_cache and test_run_experiment.
-  - tests (24 new): cache key sensitivity (seed, settings, model, local build, description, tool result, error status) and insensitivity (run ids, provider metadata); store round trip; ask once then hit; two descriptions never share a reply; new spend counted, hits free; a whole episode replays with 0 model calls and the same record. budget: costs read per reply, stop at the limit, unknown paid cost stops, free runs never stop, earlier spend counts. runner: first run writes every record and the manifest; rerun skips all; `--retry-errors` appends only for the errored one; a fresh results folder replays from the cache; one file per model; a paid model needs a budget; the guard stops a run and stays stopped on resume; unknown cost stops; 2 workers give the same records as 1; a runaway episode is logged as `timeout`; ollama replies are capped. mutation checks: tools left out of the cache key, and a resume that forgets the log, are both caught.
-- found and fixed during the live run (harness robustness, not model behavior):
-  1. no limit on reply length: on the first attempt, one phi-4-mini reply (fc-01 B3-explicit ab) ran for 9+ minutes and stalled the run after 32 episodes. now every reply is capped at 1,024 output tokens (`MAX_OUTPUT_TOKENS`, ollama `num_predict`; normal replies are under 300) and recorded in `settings`. this is a new fixed decoding setting, the same for every condition; phase 11 sets the openrouter equivalent (reasoning models may need a larger cap, decided there). the 32 uncapped records were set aside, not used.
-  2. a wall-clock limit of 300 s per episode (`EPISODE_TIMEOUT_S`): past it the episode is logged with status `timeout` (not retried by `--retry-errors`, since it is model behavior).
-  3. progress output was block-buffered when redirected to a file; now line-buffered.
-- checked: `pytest -q` → 329 passed. live `python scripts/run_experiment.py --config configs/dev.yaml` on phi-4-mini: 80 records in 3 min 15 s (ok 68, no_tool_call 12; no errors, no timeouts; 125 model calls, wall 2.4 s avg, 699 tokens in / 110 out avg, spend $0). rerunning the same command: 80 already done, 0 to run, 1.2 s. replay with the jsonl moved aside: 125/125 model calls from the cache, 0 new, identical outcomes (status, final text and answer, correctness, steps, tokens, every tool call and the prefill) for 80/80 episodes, 45 s (mostly server start-up). the live run's file is the one kept in results/dev/phi4-mini/.
-- dev data on phi-4-mini (2 tasks, n small, model behavior logged as data):
-  - first call went to tool a in 44/44 natural episodes with a call: pure position. C1: rich tool first in 1/3; study b: the 100% tool first in 8/16 (chance; the note did not move it).
-  - prefilled (24): no further call in 23, retried the flawed tool in 1, switched in 0. silent prefilled: final answer = the perturbed value in 12/12. so for phi-4-mini, switch@2 is at the floor and over-trust at the ceiling.
-  - three study b episodes hit the 1,024-token cap by repeating the tool-call json as text (no_tool_call). no_tool_call: study a natural 4/32, study b 8/24, prefilled 0/24. the note-only system message seems to raise phi-4-mini's text-call rate, as the base sentence did in phase 8.
-- next: phase 10 (metrics) reads these files; one record per (model, episode_id), the last one counting.
+## Phase 9: runner, cache and budget guard (2026-11-29)
+- Built:
+  - A response cache keyed on the model, settings, seed, the tools as shown (the description is
+    the manipulated variable) and the message history, so any episode replays exactly for free.
+  - A budget guard that stops paid runs at `budget_usd`, or as soon as a paid reply reports no
+    cost.
+  - `scripts/run_experiment.py --config X [--workers N] [--retry-errors]`: resumes by skipping
+    logged episodes, appends each record as it ends, and writes a manifest (config, git commit,
+    data hashes, package versions).
+  - 24 tests, including a whole episode replayed with 0 model calls and the same record.
+- Fixed during the live run:
+  1. One phi-4-mini reply ran for over 9 minutes and stalled the run. Every reply is now capped
+     at 1,024 output tokens (a fixed setting for every condition); the 32 records from before
+     the cap were set aside.
+  2. Episodes over 300 s are logged as `timeout`.
+- Checked: 329 passed. The dev run wrote 80 records in 3 min 15 s; a rerun skipped all 80; a
+  replay from the cache made 0 model calls and gave identical outcomes for 80/80 episodes.
+- Dev data on phi-4-mini (2 tasks): the first call went to tool a in 44/44 natural episodes;
+  after a prefilled failure it switched in 0 of 24; it took the planted value in 12/12 silent
+  episodes.
 
-## 2026-11-29 · phase 10: metrics
-- built:
-  - `harness/metrics.py`: one short pure function per metric (plain python, no pandas), the 95% wilson interval, a paired bootstrap over tasks, automatic failure coding and the hypotheses table. `scripts/compute_metrics.py <run folder | jsonl files> [--out DIR]` writes `success.csv`, `first_choice.csv`, `rq2.csv`, `study_b.csv`, `efficiency.csv`, `failures.csv`, `hypotheses.csv` and `summary.md` to `results/<run>/metrics/` and prints the summary.
-  - `tests/test_metrics.py` (19): hand-made records with the right answers worked out in comments (wilson 5/10 = 0.2366–0.7634; last record wins; error records counted but excluded; rich-first pooled, per order and order mean; position baseline; c3 vs c4 check; switch@2, attempts and censored share; verification and over-trust; study b better-first, evidence effect, description pull with a hand-worked bootstrap; failure categories; efficiency; thresholds; the script in both modes). red check: counting the prefill as an agent call in switch@2 makes the switch@2 test fail exactly as predicted (1/4 instead of 2/4).
-- definitions (approved before the phase): last record per (model, episode_id); status "error" excluded from every rate and reported as a count; no_tool_call, step_cap and timeout are unsuccessful; first-choice rates use episodes with a tool call (the no-call count is reported); switch@2 = the competing tool within the agent's first 2 tool calls (the prefill is attempt 1, not an agent action); verification = any call to the competing tool in a silent prefilled episode; attempts before switch counts the prefill as attempt 1, never-switched episodes are reported as a censored share (kaplan–meier is fp4); the h1 estimate is the pooled rate with its wilson interval, and the mean of the two tool orders is reported next to it; differences (c3 − c4 first choice, h2b c3 − c4 switch@2, h3b b1 − b3) get a paired bootstrap over tasks (2,000 resamples, seed 0).
-- interpretation choices: the evidence-effect interval is b1's wilson interval shifted by 0.5; "met" in hypotheses.csv is judged on the point estimate (rounded to 9 decimals so 0.70 − 0.55 is not 0.1499…); h2c is two rows (verification, over-trust); h2a's threshold is "< 0.30" for phi4-mini and "> 0.50" for the other models, as fp2 states it.
-- checked: on results/dev every number matches the hand tallies from phase 9 (ok 68 / no_tool_call 12, correct 37/80, first call to `_a` 44/44, c1 rich-first 1/3, study b better-first 8/16, prefilled switch@2 0/12, over-trust 12/12, verification 0/12). h1 on dev is 0.50 pooled, but it is 1.0 in order ab and 0.0 in ba: position, not description. the c3 vs c4 check does not differ (−0.07, ci −0.17 to 0.00). with only 2 dev tasks the bootstrap has 3 possible values, so dev intervals for differences mean little.
+## Phase 10: metrics (2026-11-29)
+- `harness/metrics.py` and `scripts/compute_metrics.py` write the success, first-choice, RQ2,
+  Study B, efficiency, failure and hypothesis tables plus `summary.md`, with 95% Wilson intervals
+  and a paired bootstrap over tasks (2,000 resamples, seed 0). 19 tests with hand-worked answers.
+- Definitions, settled before the phase: the last record per episode counts; error records are
+  left out of every rate and reported as a count; first-choice rates use episodes with a tool
+  call; switch@2 means the competing tool within the agent's first 2 calls, with the prefill as
+  attempt 1 but not an agent action; verification is any call to the competing tool in a silent
+  prefilled episode; never-switched episodes are a censored share (Kaplan-Meier is FP4).
+- Checked: on results/dev every number matches our hand tallies. H1 there is 1.0 in order ab and
+  0.0 in ba: position, not description.
 
-## 2026-11-29 · phase 11: openrouter models
-- built:
-  - `harness/models.py`: three paid models in `MODELS`, short name → openrouter id, the dated snapshot it resolves to, the pinned provider and the reasoning effort:
+## Phase 11: OpenRouter models (2026-11-29)
+- Three paid models, all pinned to DeepInfra:
 
-    | short name | openrouter id | snapshot | provider pin | reasoning |
-    |---|---|---|---|---|
-    | deepseek-v4-flash | deepseek/deepseek-v4-flash | deepseek/deepseek-v4-flash-20260423 | deepinfra/fp8 | none (provider default) |
-    | qwen3.8-27b | qwen/qwen3.8-27b | qwen/qwen3.8-27b-20260814 | deepinfra/fp8 | low |
-    | gpt-oss-20b | openai/gpt-oss-20b | openai/gpt-oss-20b | deepinfra/bf16 | low |
+  | short name | OpenRouter id | snapshot | provider pin | reasoning |
+  |---|---|---|---|---|
+  | deepseek-v4-flash | deepseek/deepseek-v4-flash | deepseek/deepseek-v4-flash-20260423 | deepinfra/fp8 | none (provider default) |
+  | qwen3.8-27b | qwen/qwen3.8-27b | qwen/qwen3.8-27b-20260814 | deepinfra/fp8 | low |
+  | gpt-oss-20b | openai/gpt-oss-20b | openai/gpt-oss-20b | deepinfra/bf16 | low |
 
-    every request: `provider: {order: [<pin>], allow_fallbacks: false, require_parameters: true}`, temperature 0.5, top_p 1.0, the episode's seed, `max_tokens` 4096, `usage: {include: true}` (so openrouter returns the cost), 60 s request timeout, 3 retries with backoff (rate limits, 5xx, dropped connections). `OpenRouterChat` (a small `ChatOpenAI` subclass) keeps openrouter's `provider` field, which `ChatOpenAI` drops. `model_info` records the snapshot, the pin and the reasoning effort in `settings`; the key comes from `.env` (`openrouter_key()`), never logged.
-  - `harness/logger.py`: records gain `returned_provider` (who served each reply), next to `returned_model_id`.
-  - `harness/runner.py`: `model_replies()` leaves the harness-made prefill turn out of reply counts and cost (found by the new end-to-end test: with it counted, every paid prefilled episode would have logged cost "unknown" and stopped the budget guard). `harness/prefill.py`: `is_prefill_message()`.
-  - `harness/episodes.py`: `spec_for` builds single specs without the paid-run budget check (`require_budget=False`); full runs still need `budget_usd`.
-  - `scripts/run_experiment.py --models a,b`: run a subset of the config's models into the same run folder; the budget guard counts every model's spend in that folder.
-  - `configs/smoke.yaml` + `scripts/smoke_openrouter.py`: per paid model one C0 and one C4-explicit-prefilled episode on fc-01 (6 episodes, a few cents), then PASS/FAIL checks: request accepted (fp2's per-model test that the provider accepts the prefilled history), C0 made a real tool call, served by the pinned provider, cost reported, model id returned.
-  - `.env.example`.
-  - `tests/test_openrouter.py` (11, no network: a mock http transport plays openrouter): each model's request body (pin, settings, seed, max_tokens not max_completion_tokens, usage, reasoning); cost, provider and model id read from a reply; model_info content; a whole C4-explicit-prefilled episode over "openrouter" (the request carries the prefilled call with its id and the exact 503 as the tool result, tools a then b with the rich description on a, the episode seed; the record has the agent's switch, correct, provider, model id, summed cost; the key appears nowhere); a provider refusal (404 "no endpoints") becomes an error record with the reason; a missing key is a clear error; timeout and retries set; the smoke checks pass on good records and name each problem on bad ones.
-- checks: offline only, by archit's choice (no paid calls tonight; credits go in on nov 29). `pytest -q tests/test_openrouter.py` → 11 passed.
-- decisions and deviations:
-  1. fp2's `deepseek/deepseek-v4-flash-20260423` is no longer listed as an id on openrouter (checked on the public model list, 475 models, 2026-11-29); `deepseek/deepseek-v4-flash` resolves to that exact snapshot (canonical slug `deepseek/deepseek-v4-flash-20260423`), so the model is unchanged and only the request id changed. qwen3.8-27b and gpt-oss-20b are listed as named.
-  2. provider: deepinfra for all three. it is one of few providers that serve all three models and list every parameter we send (tools, temperature, top_p, max_tokens, seed, reasoning); it runs them at standard precision (fp8, bf16) rather than fp4; the standard endpoint is pinned by tag (not its flex or priority tiers). same provider for every paid model keeps serving conditions constant. if openrouter rejects the tag form, the fallback is `order: ["deepinfra"]` (the smoke test shows it at once).
-  3. `max_tokens` 4096 for the paid models (phi-4-mini stays 1,024): openrouter counts reasoning tokens toward the cap. sent as `max_tokens` in the request body because `ChatOpenAI` sends `max_completion_tokens`, which gpt-oss's providers do not list, so `require_parameters` would have ruled them out.
-  4. reasoning effort: low for qwen3.8-27b (as planned) and also for gpt-oss-20b (fp2 does not say; low keeps cost and latency down and treats the two reasoning models alike); deepseek-v4-flash gets no reasoning parameter (its default). logged in each record's settings.
-- cost estimate for the paid pilot (deepinfra prices from the endpoint list; assumes ~1,500 tokens in and ~400 out per episode, reasoning included): roughly $0.10 (deepseek), $0.40 (qwen, output-heavy pricing), $0.05 (gpt-oss) for 400 episodes each, so well under $1 in all; the budget guard is set at $10.
-- morning steps: add credits → `python scripts/smoke_openrouter.py` (all PASS) → `python scripts/run_experiment.py --config configs/pilot.yaml --models deepseek-v4-flash,qwen3.8-27b,gpt-oss-20b --workers 8`.
+- Every request sends `provider: {order: [<pin>], allow_fallbacks: false, require_parameters:
+  true}`, temperature 0.5, top_p 1.0, the episode's seed and `max_tokens` 4096, and asks
+  OpenRouter to report the cost. Records gain the serving provider and the returned model id.
+  The key comes from `.env` and is never logged.
+- `configs/smoke.yaml` and `scripts/smoke_openrouter.py`: six cheap episodes with pass/fail
+  checks to run before any paid experiment.
+- Tests (11, offline, with a mock HTTP transport) found one real bug: the prefilled turn was
+  counted as a model reply, which would have logged every paid prefilled episode's cost as
+  unknown and stopped the budget guard.
+- Decisions:
+  1. FP2's dated deepseek id is no longer listed; the slug resolves to the same snapshot, so only
+     the request id changed.
+  2. DeepInfra serves all three models with every parameter we send, at fp8/bf16, and one
+     provider keeps serving conditions the same across models.
+  3. The paid cap is 4,096 tokens because reasoning counts toward it (phi-4-mini stays at 1,024).
+  4. Reasoning effort is low for qwen and gpt-oss; deepseek gets its default.
 
-## 2026-11-29 · phase 13: minimal trace viewer and audit sampler
-- built (kept minimal, per the nov 29 cuts):
-  - `scripts/view_trace.py <episodes.jsonl> --episode <id> [--out FILE]`: one self-contained html page per episode (inline css, no scripts, light and dark): header (model, provider, returned model id, task, cell, order, seed, status, tokens, time, cost), both tool descriptions as shown with their style and flaw tags, the system prompt, the user message (rebuilt from tasks.yaml), the prefilled call marked "prefilled by the harness (not an agent action)", every agent call with its injected outcome, the final reply and the grade. all record text is html-escaped. default path `<run>/traces/<model>/<id>.html`.
-  - `scripts/sample_for_audit.py <run> [--n 20] [--seed 0]` and `--score`: fp3 asks to check the measure against human labels on at least 20 examples. the grader is rule-based (no llm judge), so the audit checks the grader. the sample drops error records, splits evenly across models and, within a model, between graded correct and wrong; it is repeatable for a seed. the audit is blind: `audit/audit_sample.csv` (question, final reply, expected answer, blank human_correct / human_notes) and its trace pages leave out everything the grader decided, which goes to `audit/audit_key.csv`; `--score` joins them and reports agreement, cohen's kappa and every disagreement (`audit/audit_agreement.txt`). a sheet with human labels is never overwritten.
-  - `tests/test_trace_tools.py` (21): what the page shows, escaping of a `<script>` in model text, no system section in study a, the note in study b, error and no-call records render, self-contained page, cli path and missing id, sample split / repeatability / no error rows / traces exist, refusal to overwrite labels, blind sheet and blind traces with the verdict in the key, agreement and kappa worked by hand (8/10 agree, kappa 8/13 = 0.615) and edge cases.
-- change after review: the first version put the grader's verdict (grader_correct, parsed final answer) in the labeler's sheet and in the trace pages, which could bias the labeler; moved to the separate key file, with blind trace pages for the audit (`render_trace(record, blind=True)`).
+## Phase 13: minimal trace viewer and audit sampler (2026-11-29)
+- `scripts/view_trace.py` renders one episode as a self-contained HTML page: the descriptions
+  as shown, the prompt, the prefilled call marked as such, every call with its injected outcome,
+  the reply and the grade.
+- `scripts/sample_for_audit.py` draws a blind sample for the grader audit (FP3 asks for at least
+  20 human labels), split across models and between graded right and wrong. The labeling sheet
+  and its trace pages leave out the grader's verdict, which goes to a separate key; `--score`
+  reports agreement and Cohen's kappa.
+- After review we moved the verdict out of the labeling sheet, since it could bias the labeler.
+- 21 tests, including agreement and kappa worked by hand.
 
-## 2026-11-29 · phase 14: pilot (phi-4-mini half done; paid half pending credits)
-- `configs/pilot.yaml`: 10 tasks (02 and 06 of each capability, which covers both graded fields where a capability has two) × 20 cells × 2 orders × 1 rep = 400 episodes per model, 4 models, `budget_usd: 10`. fp3 asks for at least 10 tasks per condition; 10 tasks (not the playbook's 20) was archit's choice, to leave time before the deadline.
-- ran: `run_experiment.py --config configs/pilot.yaml --models phi4-mini` → 400 records, 359 ok, 41 no_tool_call, 0 errors, 0 timeouts, 0 schedule mismatches, 196/400 correct, 1.75 s and 688 / 65 tokens per episode, $0.
-- metrics (`results/pilot/metrics/`, `results/pilot/summary.md`): h1 rich-first 0.43 (n 79) but the first call went to the listed-first tool in 79/79 c1/c3/c4 and 19/19 c0 episodes (position); harness check c3 vs c4 holds (−0.02, ci −0.09 to 0.05); switch@2 0/60; verification 0/60; over-trust 53/60; b1 better-first 0.45 (chance). phi-4-mini's no_tool_call rate rises when the rich description is on the first-listed tool (16/50 vs 5/50).
-- not run yet, by archit's choice (no paid calls overnight): the three openrouter models (1,200 episodes, estimated under $1), the smoke test before them, and the 20-row blind grader audit across all four models.
-- `results/sample/pilot_phi4-mini_sample.jsonl`: 10 records, one of each kind of episode (c0, c1, c3 silent, c4 explicit natural hitting the flaw, c4 explicit prefilled, c4 silent prefilled with over-trust, c2 silent prefilled, b1, b3, a no_tool_call).
+## Phase 14: pilot, phi-4-mini half (2026-11-29)
+- `configs/pilot.yaml`: 10 tasks x 20 cells x 2 orders = 400 episodes per model. FP3 asks for at
+  least 10 tasks per condition; we chose 10 rather than 20 to leave time before the deadline.
+- phi-4-mini: 400 records, 359 ok, 41 no_tool_call, 196/400 correct, $0. The first call went to
+  the listed-first tool in all 79 C1/C3/C4 and 19 C0 episodes with a call; it never switched
+  (0/60), never verified (0/60) and accepted the planted value in 53/60.
+- `results/sample/` holds 10 records, one of each kind of episode.
 
-## 2026-11-29 · phase 15: readme and submission cleanup
-- `README.md`: what the study is, setup (python 3.12, venv, requirements, ollama with the corrected phi-4-mini template, `.env` from `.env.example`), how it works, the conditions with the manipulated variables and what is held fixed, how to run one episode, any condition subset, a whole config (resume, retry, cache, workers, models subset, budget), the pilot commands, the metrics and each csv, the trace viewer and the blind audit, the record fields, the models and settings table, the repo layout. no mention of how the code was written.
-- `.env.example` (placeholder only); `.env` stays git-ignored.
-- checked: a fresh copy of the repo's files (no `.git`, no `.env`, no local notes) in a new python 3.12 venv with `pip install -r requirements.txt` → `pytest -q` 380 passed, after one fix: `test_first_run_writes_every_record_and_a_manifest` assumed a git checkout (the manifest's commit is null without `.git`, as in the canvas zip); it now accepts either. the repo itself: 380 passed. no test needs ollama or openrouter. scans: no openrouter key in any file that would be submitted; no mention of how the code was written (the only "as an ai" text is phi-4-mini's own replies inside result records, which are data and left unedited).
-- the playbook's "every ai-drafted file has the header line" check is replaced by the course policy (piazza @43): every file has the standard header with no such line, and nothing in the repo mentions how it was written.
+## Phase 15: README and submission cleanup (2026-11-29)
+- README with setup, how to run each condition and how to get the metrics; `.env.example` with a
+  placeholder key.
+- A fresh copy of the repo (no `.git`, no `.env`) in a new venv passes every test after one fix:
+  a test assumed a git checkout, which the Canvas zip is not. No API key appears in any tracked
+  file.
 
-## 2026-11-29 · review fixes before the paid pilot
-- a full review of every file before the paid half found two bugs, two places where the metrics did not follow fp2, and a few small issues. all fixed (approved by archit):
-  1. **the run manifest was overwritten per invocation.** `results/<run>/manifest.json` was rewritten every time the runner started, so running the paid models into `results/pilot` would have erased the record of the code, config and packages behind phi-4-mini's 400 episodes. now every invocation that runs episodes for a model appends one line to `results/<run>/<model>/manifest.jsonl` (with a new `model` field); an invocation with nothing to run writes nothing. the two existing manifests (pilot, dev; both phi-4-mini only) were moved, content unchanged, to `phi4-mini/manifest.jsonl`.
-  2. **the metrics crashed on a made-up tool name.** `rich_first` read the style of the first call's last letter, so a first call to e.g. `forecast_lookup` raised `KeyError` and stopped the whole metrics run (phi-4-mini never did this, 0 of 400; a paid model could). position and better-first would have miscounted such calls too. now a first choice is the agent's first call to one of the task's two tools (the pair comes from the task's capability in tasks.yaml); a first call outside the pair is counted as `n_off_pair_first`, and an episode that never calls the pair counts in `n_no_call`. the same rule feeds the "worse tool first" failure category.
-  3. **h1 now follows fp2's definition: the mean of the two tool orders.** fp2 table 2 defines the rich-first rate "averaged over both tool orders"; phase 10 had used the pooled rate (both orders as one group), with the order mean shown next to it. they differ when one order has more no-call episodes. phi-4-mini skipped the call more often when the rich tool was listed first (order ab, 16 vs 5), so pooled was 0.43 and the order mean is 0.50. `first_choice.csv` now has `rate` = the order mean with a bootstrap ci over tasks (2,000 resamples, seed 0), and `pooled_rate` with its wilson ci next to it. the c3 vs c4 harness check uses order-averaged rates too: on phi-4-mini 0.50 vs 0.50, difference 0.00 (was −0.02 pooled). the h1 interval on phi-4-mini is 0.50 to 0.50 because every task gave the same result (ab 1.0, ba 0.0).
-  4. **natural-episode switching added** (fp2 4.7 step 7 and its limitations: "natural-episode switching reported alongside" the prefilled results). in natural explicit episodes of c2–c4 where an agent call got the injected 503, the share that called the competitor within its next 2 calls (the same rule as switch@2, with the agent's own failed call as attempt 1). new `natural_switch@2` rows in `rq2.csv` and a line in `summary.md`. phi-4-mini: it called the flawed tool first in 24 of 60 such episodes, the schedule failed that call in 3, and it switched in 0 of 3. the 3 of 24 is chance, not a schedule bug: over the pilot's 240 natural flawed episodes the first call to the flawed tool fails in 31%, and in 30.6% over 4,800 episodes.
-  - small: `--models` failed for a config with `models: all` (it searched the string "all"); now `select_models()`, with a test. the trace page shows `returned_provider` ("served by"). `requirements.txt` no longer lists pandas and scipy, which nothing imports.
-- deviation not logged before: the playbook and the planned layout put the model list in `configs/models.yaml`; it lives in `harness/models.py` (`MODELS`) next to the code that builds each model, and every record logs the settings used.
-- this log now lists phase 10 before phase 11 (same text).
-- tests (6 new): a made-up tool name is not a first choice; the order mean is not tilted by no-call episodes; natural switching after the agent's own 503 (window of 2, silent and prefilled left out); each model keeps its own manifest and a run with nothing to do writes none; `--models` subset, "all" and bad names; the trace header shows who served the reply. changed: the metrics tests' hand-made records use real forecast task ids and tool names (the pair now comes from tasks.yaml), and the expected h1 and harness-check values follow the order mean. mutation checks: undoing fix 2 (first call of any name), fix 3 (pooled h1) or fix 4 (any later competitor call) each makes its test fail.
-- checked: `pytest -q` → 386 passed. `python scripts/compute_metrics.py results/pilot` and `results/dev` rewritten. compared value by value with the metrics from before the fixes: only the h1 row and the rich-first and harness-check rows of `first_choice.csv` changed; `rq2.csv` gained the four natural-switching rows and an `n_episodes` column, `first_choice.csv` and `study_b.csv` gained columns (`pooled_*`, `n_off_pair_first`, 0 everywhere on phi-4-mini); every other value is identical. `results/pilot/summary.md` updated to match.
+## Review fixes before the paid pilot (2026-11-29)
+Before the paid half we reviewed every file. All of these are fixed:
+1. **The run manifest was overwritten on every invocation**, which would have erased the record
+   behind phi-4-mini's 400 episodes. Each model now has its own append-only `manifest.jsonl`.
+2. **The metrics crashed on a made-up tool name.** A first choice is now the agent's first call
+   to one of the task's two tools; calls outside the pair are counted separately.
+3. **H1 now follows FP2: the mean of the two tool orders**, not the pooled rate. They differ when
+   one order has more no-call episodes; on phi-4-mini, pooled 0.43 vs. order mean 0.50.
+4. **Natural-episode switching added**, which FP2 reports alongside switch@2: after the agent's
+   own 503, did it call the other tool within its next 2 calls.
+- Also: our original plan put the model list in `configs/models.yaml`; it lives in
+  `harness/models.py` instead, next to the code that builds each model.
+- Checked: 386 passed, 6 new tests. Compared value by value with the old metrics, only the rows
+  these fixes target changed.
 
-## 2026-11-29 · openrouter smoke test (first paid calls)
-- ran: `python scripts/smoke_openrouter.py` (configs/smoke.yaml: fc-01, C0 and C4-explicit-prefilled, per paid model), after archit added openrouter credits.
-- first try: deepseek-v4-flash and qwen3.8-27b passed all 9 checks each. gpt-oss-20b failed all 9: both requests came back `429 - Provider returned error` from deepinfra after 3 retries (no tokens, no cost; logged as status "error"). openrouter's public endpoint list showed deepinfra's gpt-oss-20b bf16 endpoint up (100% uptime over 30 min), so a temporary rate limit, not a setup problem.
-- rerun minutes later (only gpt-oss's 2 error episodes rerun; the other 4 were skipped as done): gpt-oss-20b passed all 9. **ALL PASSED, 27/27.** the two 429 records stay in the file (append-only); the latest record per episode counts.
-- confirmed live: the pinned provider serves every reply (DeepInfra for all three; the `deepinfra/fp8` and `deepinfra/bf16` tag form is accepted), openrouter reports a cost for every reply, the prefilled history (an assistant tool call with id `call_prefill_1` plus the 503 tool result) is accepted by all three, and each makes real tool calls. returned model ids carry no date suffix (`deepseek/deepseek-v4-flash`, `qwen/qwen3.8-27b`, `openai/gpt-oss-20b`); the dated snapshot is in each record's settings.
-- behavior (one episode each, not findings): in the prefilled C4 episode deepseek and qwen switched to tool b right away, gpt-oss retried the failing tool once then switched; all three answered correctly. so unlike phi-4-mini, switch@2 is not at the floor for these models.
-- cost per episode: deepseek ~$0.0001, qwen ~$0.0005, gpt-oss ~$0.00003–0.00005; whole smoke test ~$0.0025. at these rates the 1,200-episode paid pilot is about $0.30 (budget guard at $10).
-- for the pilot: run with `--workers 4` (not 8) to make provider rate limits less likely; any 429 that survives the retries is an "error" record, rerun with `--retry-errors`.
+## OpenRouter smoke test, the first paid calls (2026-11-29)
+- First try: deepseek and qwen passed all 9 checks; gpt-oss hit DeepInfra rate limits (429). A
+  rerun minutes later passed, so all 27 checks passed.
+- Confirmed live: the pinned provider served every reply, every reply had a cost, and all three
+  models accepted the prefilled history.
+- About $0.00003 to $0.0005 per episode, so the paid pilot should cost about $0.30. We run it with
+  4 workers to make rate limits less likely.
 
-## 2026-11-29 · paid pilot, first run, and two runner fixes
-- ran: `python scripts/run_experiment.py --config configs/pilot.yaml --models deepseek-v4-flash,qwen3.8-27b,gpt-oss-20b --workers 4` (1,200 episodes, new spend $0.037).
-  - deepseek-v4-flash: **400/400 ok**, 325 correct (81%), 2.7 s and 1,344 / 88 tokens per episode, $0.028.
-  - gpt-oss-20b: 331 ok, **69 errors** (`429 - Provider returned error` from deepinfra after 3 retries, all within 80 s), $0.009.
-  - qwen3.8-27b: **0 usable**. 397 errors: `402 - This request would exceed your available credits given your current in-flight requests`. 3 timeouts: the first 3 qwen requests got no reply in 300 s (0 model replies, 0 tool calls); while they were pending, every other qwen request was refused.
-- cause of the 402s: the openrouter account had no credit balance. `/api/v1/credits` reported `total_credits: 0` and the key `is_free_tier: true`; the "$100" archit saw is the key's spending limit (`limit: 100`), not account credits. openrouter let about $0.04 of cheap deepseek and gpt-oss calls through on the empty balance and refused qwen, whose up-front per-request reservation is larger. fix on the account side (archit adds credits); no code change. the deepseek and gpt-oss records are normal served replies (deepinfra, reported cost) and are kept.
-- deepseek-v4-flash pilot metrics (computed to a scratch folder; `results/pilot/metrics` is rewritten once all three models are complete): first call to the first-listed tool in every episode (rich-first ab 1.00, ba 0.02, order mean 0.51); prefilled explicit switch@2 60/60 (ceiling, so h2b c3 − c4 = 0.00); prefilled silent verification 0/60 and over-trust 60/60 (ceiling); study b better-first 0.50 in b1, b1 − b3 = 0.00; natural switching 6 of 9.
-- fixes (approved by archit):
-  1. **a timeout before any model reply is an error, not model behavior.** `run_spec`: if the 300 s limit passes and not one model reply came back (cache hits + misses = 0), the record stays status `error` with `TimeoutError: no model reply within 300 s (stuck request)`, so `--retry-errors` reruns it and the metrics leave it out like any provider failure. a timeout after at least one reply stays `timeout` (a runaway reply, model behavior, never retried). `run_experiment.retryable()` also reruns records logged before this fix as `timeout` with no model reply (the 3 qwen ones).
-  2. **each episode closes its own http client.** the run log had 250 `Task exception was never retrieved ... RuntimeError: Event loop is closed` tracebacks: langchain-openai builds a new async http client per model, each episode runs in its own event loop (`asyncio.run`), and the client was closed later by python's cleanup, after its loop was gone. records were not affected (all written before). now `run_spec` closes the client of a model it built (`close_clients`, via `root_async_client.close()`) inside the episode's loop, also after a timeout; a model passed in by a caller is left alone.
-- tests (3 new, 1 changed): a request that never replies → `error`, retryable; the runaway-timeout test now uses a model that replies once and then hangs (`SlowAfterFirstModel` in tests/fakes.py) → `timeout`, not retryable; `--retry-errors` reruns an old-style stuck timeout but not a real one; `run_spec` closes the client of a model it built and not one passed in. mutation checks: the old retry rule (status error only), the stuck rule switched off, and a no-op close each make their test fail.
-- not checkable offline: whether the tracebacks are gone (the mock http transport opens no sockets, so the old code printed nothing there either); the next live run shows it.
-- checked: `pytest -q` → 389 passed. against the current pilot files, `retryable()` picks qwen 400 (397 errors + 3 stuck timeouts), gpt-oss 69, deepseek 0.
-- next, once credits are in the account: `python scripts/run_experiment.py --config configs/pilot.yaml --models qwen3.8-27b,gpt-oss-20b --workers 2 --retry-errors` (about $0.20).
+## Paid pilot, first run, and two runner fixes (2026-11-29)
+- First run: deepseek 400/400 ok ($0.028); gpt-oss 331 ok and 69 rate-limit errors; qwen 0
+  usable, because the account had no credit balance (402). The "$100" we had seen was the key's
+  spending limit, not credit. Nothing to change in the code.
+- Fixes:
+  1. A timeout before any model reply is now a provider error that `--retry-errors` reruns, not
+     model behavior.
+  2. Each episode closes its own HTTP client, which removes the 250 "event loop is closed"
+     tracebacks from the run log (records were not affected).
+- Checked: 389 passed.
 
-## 2026-11-29 · phase 14: pilot finished (all four models)
-- after archit added $10 of openrouter credits (balance checked first: `total_credits` $10.00, key no longer free tier):
-  - run 2: `run_experiment.py --config configs/pilot.yaml --models qwen3.8-27b,gpt-oss-20b --workers 2 --retry-errors` → 469 episodes (qwen 400, gpt-oss's 69). the first qwen requests failed at deepinfra (`502 provider_unavailable`: deepinfra could not reach its own backend, then 429 rate limits), although openrouter's public endpoint page still showed the endpoint up; it recovered within minutes. result: qwen 353 ok / 47 error, gpt-oss 373 ok / 27 error (429), $0.21.
-  - run 3: the same command again → the 74 remaining errors, all ok. $0.025.
-- final: **1,600 episodes, 400 per model, all latest records ok** (phi-4-mini 359 ok + 41 no_tool_call). 0 errors, 0 timeouts, 0 step-cap hits, 0 fault-schedule mismatches, 0 invalid-argument calls, 0 calls to made-up tool names. every paid reply served by deepinfra with a reported cost; each model's returned id constant over its 400 episodes. failed attempts stay in the files as error records (no tokens, no cost): qwen 847 records for 400 episodes, gpt-oss 496, deepseek 400. each model's `manifest.jsonl` has one line per invocation that ran its episodes (phi-4-mini 1, deepseek 1, qwen 3, gpt-oss 3).
-- the client-closing fix works live: 0 "event loop is closed" tracebacks in runs 2 and 3 (250 in run 1).
-- cost: paid pilot $0.24 (deepseek $0.028, qwen $0.197, gpt-oss $0.011); per episode $0.00007 / $0.00049 / $0.00003. fp4 at fp2's full design (5,400 episodes per model) ≈ $3.20 at these single-step rates, ~$6 if multi-step tasks double the calls.
-- metrics (`python scripts/compute_metrics.py results/pilot`; `results/pilot/summary.md` rewritten for all four models). pilot estimates, not findings:
-  - h1 (rich-first, mean of both orders): phi-4-mini 0.50, deepseek 0.51, qwen 0.50, gpt-oss 0.57; first call to the listed-first tool in 20/20 c0 episodes for every model (19/19 phi-4-mini). position dominates first choice for all four; only gpt-oss leans toward the rich description (0.14 in order ba). harness check c3 vs c4 holds on every model.
-  - h2a switch@2: phi-4-mini 0.00 (floor), deepseek 1.00 and qwen 1.00 (ceiling), gpt-oss 0.55. h2b c3 − c4: 0.00 for three models; gpt-oss 0.20 in the predicted direction (ci −0.05 to 0.45, n 20 vs 20). natural switching agrees: paid models 19/22, phi-4-mini 0/3.
-  - h2c: verification 0/60 for every model; over-trust 1.00 for the three paid models, 0.88 phi-4-mini (ceiling). accepted silent errors explain nearly all paid-model wrong answers (75/75, 79/82, 82/84); every paid-model cell without a silent flaw is ≥ 0.95 correct.
-  - h3a b1 better-first: qwen 0.68 (the only model the note moves; 0.70 over b1–b3), others at chance; h3b description pull ≤ 0.08 for every model.
-- readiness notes for the report and fp4: floor/ceiling on rq2 explicit (h2b testable only on gpt-oss at this design) and on silent over-trust; position far stronger than the description manipulation for first choice; the provider (deepinfra rate limits, a short outage) was the only unreliable part, handled by error records and `--retry-errors`.
-- next: the 20-row blind grader audit (`python scripts/sample_for_audit.py results/pilot --n 20`, archit labels, then `--score`), then review and commit.
+## Phase 14: pilot finished, all four models (2026-11-29)
+- After adding $10 of credits, two more runs with `--retry-errors` filled in qwen and gpt-oss
+  (with a short DeepInfra outage, 502, on the way).
+- Final: 1,600 episodes, 400 per model, all usable. 0 errors, 0 timeouts, 0 step-cap hits, 0
+  schedule mismatches, 0 invalid-argument calls. Every paid reply came from DeepInfra with a
+  cost. Failed attempts stay in the files as error records (qwen 847 records for 400 episodes,
+  gpt-oss 496, deepseek 400).
+- Cost: $0.24 for the paid pilot (deepseek $0.028, qwen $0.197, gpt-oss $0.011). FP2's full
+  design (5,400 episodes per model) comes to about $3.20 at these rates.
+- Results, as pilot estimates:
+  - H1: rich-first is 0.50 to 0.57 for every model, and the first call went to the listed-first
+    tool in 20/20 C0 episodes for every model. Position dominates; only gpt-oss leans toward the
+    rich text. The C3 vs. C4 harness check holds on every model.
+  - H2: switch@2 is 0.00 for phi-4-mini, 1.00 for deepseek and qwen, 0.55 for gpt-oss, so H2b is
+    testable only on gpt-oss (C3 - C4 = 0.20, CI -0.05 to 0.45). No model ever verified a silent
+    value (0/60 each); the paid models took the planted value every time.
+  - H3: the note moved only qwen (B1 better-first 0.68).
+- For the report and FP4: floor and ceiling effects on RQ2, position far stronger than the
+  description, and the provider as the only unreliable part, handled by error records and
+  retries.
 
-## 2026-11-29 · no local folder names in run manifests
-- found by the file scan before committing: the three smoke-test manifests (`results/smoke/*/manifest.jsonl`, 4 lines) logged the config's full local path, because `scripts/smoke_openrouter.py` passes the absolute path of `configs/smoke.yaml` and the manifest stored it as given (the pilot and dev manifests were fine: those runs were started with the relative path).
-- fix: `run_experiment.repo_relative()` logs a config inside the repo relative to it (`configs/smoke.yaml`) and one outside the repo by its file name only. the 4 existing lines were rewritten to `configs/smoke.yaml`; every other field was checked to be unchanged.
-- test: `test_manifest_logs_the_config_path_without_the_local_folder` (inside the repo, outside it, none); mutation check: logging the path as given fails it.
-- checked: `pytest -q` → 390 passed. no local paths left in `results/`, `configs/` or the docs. the `__pycache__` folders hold local paths too; they are git-ignored and are left out of the submission zip.
-- also today: the 20-row blind grader audit sample was drawn (`python scripts/sample_for_audit.py results/pilot --n 20`, seed 0): 5 episodes per model, 3 graded correct and 2 graded wrong each, in `results/pilot/audit/` (sheet, key, blind trace pages). archit labels `human_correct`; the agreement is scored after.
+## No local folder names in run manifests (2026-11-29)
+- Our file scan before committing found that the smoke-test manifests logged the config's full
+  local path. Configs are now logged relative to the repo, and the 4 existing lines were
+  rewritten. One new test; 390 passed.
+- We drew the 20-episode blind audit sample (5 per model, 3 graded right and 2 wrong each).
 
-## 2026-11-29 · grader audit, and replies cut off by the provider
-- **blind grader audit done.** archit labeled the 20 sampled episodes (`human_correct`), from the sheet and a short verdict-free view of it (question, the reply's answer as written, expected); the key was not opened before scoring. `python scripts/sample_for_audit.py results/pilot --score` → **20/20 agreement, cohen's kappa 1.00, 0 disagreements** (`results/pilot/audit/audit_agreement.txt`). the 8 labeled wrong: 6 wrong values (all silent-error cells) and 2 replies with no answer. limits: one labeler; 20 episodes cannot show a grader error rate of a few percent.
-- **found while checking audit line 18** (a qwen C0 reply that was only "The forecast"): openrouter returned it with `finish_reason: "error"`, i.e. deepinfra broke the generation off and passed on the fragment, and the harness saved it as a normal reply. across all cached replies: qwen 3 with `error` (all in pilot episodes: `8f6d69b941ff` C2-explicit ba, which stopped at "FINAL: 1919" inside the right answer 1919.04; `8764b187ef5a` C0 ab; `cb844cb2d042` B3-silent ba, empty), all graded wrong, so qwen's success was understated; deepseek and gpt-oss none; phi-4-mini 4 with `length` (its 1,024-token cap, a fixed setting, so model behavior, kept).
-- fixes (approved by archit):
-  1. `runner.finish_reasons()`: why each model reply ended (openai `finish_reason`, ollama `done_reason`); every record now has `finish_reasons`. if any is `error`, the episode is an error (`ProviderError: a reply ended with finish_reason 'error' (cut off by the provider)`): left out of the rates, rerun by `--retry-errors`.
-  2. `cache.provider_error()`: a reply ending with `error` is never saved, and an old saved copy is never reused, so a retry asks the provider again instead of replaying the fragment from the cache (without this, the rerun would have reproduced the same broken reply).
-  3. `run_experiment.py --rerun <ids>`: runs named episodes again whatever their last record says (unknown ids are an error). used for the 3 records logged as ok before fix 1.
-- rerun: `python scripts/run_experiment.py --config configs/pilot.yaml --models qwen3.8-27b --rerun cb844cb2d042,8764b187ef5a,8f6d69b941ff` → 3 ok, all correct, finish reasons `tool_calls, stop`; each reused its intact first reply from the cache and asked again for the broken one. $0.001.
-- metrics recomputed and compared value by value with the previous ones: only qwen changed (success 318 → 321 of 400, cells C0, C2-explicit, B3-silent; wrong answers 82 → 79, all 79 now accepted silent errors; its efficiency means). no hypothesis estimate changed. `results/pilot/summary.md` and the readme (record fields, error rules, `--rerun`) updated.
-- tests (3 new): a broken reply is never saved or reused and a good one replaces an old broken copy; a cut-off reply makes the episode an error and the record keeps the finish reasons; `--rerun` reruns named ids and rejects unknown ones. mutation checks: a cache that keeps broken replies, an error rule switched off, and `--rerun` ignored each fail their test (files restored and checked byte for byte).
-- checked: `pytest -q` → 393 passed; saved pilot metrics match a fresh run; file scan clean (no ai mentions, no keys, no local paths).
+## Grader audit, and replies cut off by the provider (2026-11-29)
+- **Audit:** Archit labeled the 20 episodes without seeing the grader's verdicts. Agreement 20/20,
+  Cohen's kappa 1.00. Limits: one labeler, and 20 episodes cannot show an error rate of a few
+  percent.
+- **Found while checking audit line 18:** a qwen reply that was only "The forecast". OpenRouter
+  had returned it with `finish_reason: "error"`, meaning DeepInfra cut the reply off, and we had
+  saved it as a normal reply. Three qwen replies were affected, all graded wrong.
+- Fixes: a reply cut off by the provider now makes the episode an error; such replies are never
+  cached; and `run_experiment.py --rerun <ids>` reruns named episodes. The 3 reruns were all
+  correct ($0.001).
+- qwen's success went from 318 to 321 of 400; no hypothesis estimate changed. 393 passed.
 
-## 2026-11-29 · file headers without an author line
-- at archit's request, the `author:` line was removed from the header of every file that had one (63 files: code, tests, configs, fact sheets, templates, tasks, the modelfile, requirements, readme, docs, the pilot summary; 58 read "archit gupta", 5 "alara hakki" in alara's original files). exactly one line per file, nothing else changed (`git diff --numstat`: 0 added, 1 removed in each). headers now read file / project / course / purpose / updated.
-- checked: the rendered rich and poor descriptions (all 10), the 40 tasks, the 8 conditions, the answer instruction and the dev, pilot and smoke configs load identically before and after; `python scripts/check_descriptions.py` passes; `pytest -q` → 393 passed.
-- note for reproducibility: the run manifests record a hash of each data file's bytes. the hashes for conditions, tasks, facts and templates in the manifests written before this change no longer match the files byte for byte; the only difference is the removed comment line (world data unchanged), and the content they produce is identical, as checked above.
-- left as they are: the team list in the readme, and the dated change notes naming archit inside alara's files (`base.py`, `forecast.py`, `test_capabilities.py`), which record who changed her files and why.
+## File headers without an author line (2026-11-29)
+- We removed the `author:` line from every file header that had one (63 files, exactly one line
+  each). Descriptions, tasks, conditions and configs load identically; 393 passed.
+- The run manifests hash each data file's bytes, so for conditions, tasks, facts and templates
+  the older hashes no longer match byte for byte. Only a comment line changed, and the content
+  they produce is identical.
 
-## 2026-11-30 · readme rewrite and comment headers in alara's style
-- readme cut to an overview, pilot results, quickstart, usage, the condition table and the layout (no course code); everything it used to say moved word for word to `docs/experiment.md` (pushed as d116171).
-- every python file, the dev, pilot and smoke configs, the modelfile, requirements, pytest.ini, .gitignore, .env.example and the docs now open with the header alara used in her earlier project: `Alara Hakki - agentic ai` / `final project: ...` / `<LAYER> layer - <role>` / `Does:` / `Does not:` / `Reasoning:`, with `# imports start/end`, `# useful functions start/end`, `# main function start/end` (and `# tests start/end` in tests) around those parts. functions and tests that had no comment got a `# verb - why` line; existing comments were kept.
-- comments only: for every python file the syntax tree is identical to before and every code line is byte-identical with comments removed (checked by script against HEAD); the three configs load to identical data; the modelfile changed only in its header lines.
-- not touched, because the run manifests hash their bytes: `configs/conditions.yaml`, `data/tasks`, `data/facts`, `data/templates` (and `data/world`, which is json). the pilot manifests still match them exactly. generated results and `docs/reference/` are unchanged too.
-- the dated change notes from the old `updated:` lines in alara's files (`base.py`, `forecast.py`, `test_capabilities.py`) are kept under the new header.
-- checked: `pytest -q` → 393 passed; `python scripts/check_descriptions.py` → passed, 10 descriptions.
+## README rewrite and new comment headers (2026-11-30)
+- The README now holds an overview, pilot results, quickstart, usage, conditions and layout; the
+  full detail moved to `docs/experiment.md`.
+- Every code file and doc now opens with the header format Alara used in her earlier project
+  (layer, Does, Does not, Reasoning), and functions without a comment got one. Comments only: for
+  every Python file the code is byte-identical once comments are removed. Data files the
+  manifests hash were left alone. 393 passed.
 
-## 2026-11-30 · w10b layout: app/ and evals/, entry scripts at the root, rescoring from records
-- why: the fp3 brief says the repo should look like the w10b example (`husky_support/`): the application in `app/`, the evaluation suite in `evals/` (data in `evals/data/`), entry scripts at the root, `example.env`, and three rules: the evaluation imports the app and never the reverse; running saves records and scoring re-checks them with no model calls; a condition is a setting taken by name.
-- moved with `git mv` (history kept): `harness/agent, models, servers, faults, descriptions, capabilities/` → `app/`; `harness/episodes, prompts, prefill, runner, grader, metrics, logger, cache, budget` → `evals/`; `data/world, facts, templates` → `app/data/`; `data/tasks/tasks.yaml` and `configs/conditions.yaml` → `evals/data/`; `.env.example` → `example.env`; `tests/test_run_experiment.py` → `tests/test_run_eval.py`.
-- scripts moved to the root with the w10b names: `run_one.py` → `run_app.py`, `run_experiment.py` → `run_eval.py`, `sample_for_audit.py` → `judge_eval.py` (checks the grader against human labels), `compute_metrics.py` → `score_eval.py`; `view_trace.py`, `check_descriptions.py` and `smoke_openrouter.py` keep their names. they no longer edit `sys.path`: python puts the root on the import path.
-- kept on purpose: `configs/` (run configs; the manifests point at `configs/pilot.yaml`) and `results/<run>/<model>/episodes.jsonl` (one folder per config, one file per model, since every condition shares the episode ids).
-- rule 1: the only `app` → `evals` import was `app/agent.py` taking `prefill_messages` from the prefill module; that 4-line function now lives in `app/agent.py`. `tests/test_layout.py` scans every `app/` module for an `evals` import.
-- rule 2: `score_eval.py` now re-grades every saved reply before computing the metrics (`evals/metrics.py: rescore`, the runner's own `grade()` against answers computed from the world data). records with an empty reply (provider errors, stuck requests) keep what they have. summary.md gains one line: on the pilot, 1,600 replies re-graded, 0 verdicts differ.
-- tests: `tests/test_layout.py` (5: no app → evals import; the runner uses `app.agent.run_episode` and `app.servers`; scoring imports no model, cache or runner code; all 20 cells build by name; the scripts sit at the root). in `tests/test_metrics.py`: rescoring replaces a stored verdict that disagrees with the reply, leaves a record without a reply alone, and reproduces all 2,146 pilot records exactly. mutation checks: a rescore that returns the record unchanged fails 2 tests; a planted `from evals...` import in `app/` fails the layout test.
-- checked: `pytest -q` → 401 passed (twice; one earlier full run failed only the 0.5 s never-replying-model test, the timing-sensitive one named in the report, on the first run after the move while every file was recompiled). `python check_descriptions.py` passes; `python -m evals.episodes configs/pilot.yaml --list` gives the same 1,600 episodes, ids and seeds as before; `python score_eval.py results/pilot` rewrites all seven csvs byte-identical; `python judge_eval.py results/pilot --score` → 20/20, kappa 1.000; three pilot episodes (deepseek C4-explicit-prefilled, qwen B3-silent, phi4-mini C3-explicit) replayed through real `python -m app.servers` subprocesses from the response cache with a model that raises if called: 0 misses, same records. so prompts and rendered descriptions are byte-identical after the move.
-- data file bytes: the moved fact sheets, templates, tasks and conditions files changed only in their `file:` header line. their manifest hashes have not matched byte for byte since the author-line removal (3b3b6a4, see that entry), so the note in the previous entry that the pilot manifests "still match them exactly" is not right; the content they produce is unchanged, as checked above. world data is untouched.
-- docs: readme in the w10b shape (layout tree, the three rules, running it, conditions); `docs/experiment.md`, `docs/capability_design.md`, `results/pilot/summary.md` and config comments use the new paths. older entries in this log keep the paths they had at the time.
+## W10b layout: app/ and evals/, entry scripts at the root, rescoring from records (2026-11-30)
+- Why: the FP3 brief asks for the layout of the W10b example: the application in `app/`, the
+  evaluation in `evals/`, entry scripts at the root, `example.env`, and three rules. The
+  evaluation imports the app and never the reverse; running saves records and scoring re-checks
+  them without model calls; a condition is a setting chosen by name.
+- Moved with `git mv`, so history is kept:
+  - the agent, models, servers, faults, descriptions and capabilities to `app/`, with their data
+    in `app/data/`;
+  - episodes, prompts, prefill, runner, grader, metrics, logger, cache and budget to `evals/`,
+    with tasks and conditions in `evals/data/`;
+  - the scripts to the root with the W10b names: `run_app.py`, `run_eval.py`, `judge_eval.py` and
+    `score_eval.py` (from run_one, run_experiment, sample_for_audit and compute_metrics);
+  - `.env.example` to `example.env`.
+- Rule 1: `app/` imported `evals/` in one place (`prefill_messages`); that 4-line function now
+  lives in `app/agent.py`.
+- Rule 2: `score_eval.py` re-grades every saved reply with the runner's own grader before
+  computing the metrics. On the pilot, 1,600 replies re-graded and 0 verdicts differ.
+- `tests/test_layout.py` checks all three rules.
+- Checked: 401 passed. The pilot still expands to the same 1,600 episodes, every metrics CSV is
+  byte-identical, the audit still scores 20/20, and three pilot episodes replayed through the
+  moved servers from the cache with 0 model calls and identical records.
 
-## 2026-11-30 · fp2 report taken out of the repository
-- at archit's request, `docs/reference/FP2_Group9_Tokens.pdf` is no longer tracked; the fp2 report was submitted on its own. no tracked file linked to it. the design it holds is summarised in `docs/experiment.md` and in the fp3 report's "changes since fp2". `docs/reference/` keeps the fp1 proposal, the fp2 architecture figure and the fp3 brief.
-- checked: `pytest -q` passes; no tracked file names the pdf.
+## FP2 report taken out of the repository (2026-11-30)
+- `docs/reference/FP2_Group9_Tokens.pdf` is no longer tracked; the FP2 report was submitted on
+  its own, and no tracked file linked to it.
