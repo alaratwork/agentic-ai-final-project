@@ -32,6 +32,7 @@ from pathlib import Path
 # root - this file's folder; python puts it on the import path, so app and evals import directly
 REPO_ROOT = Path(__file__).resolve().parent
 
+from evals.fp4_metrics import fp4_tables, is_fp2, is_fp4  # noqa: E402
 from evals.metrics import (  # noqa: E402
     PILOT_NOTE, STATUSES, all_tables, fmt, latest_records, load_records, rescore_records,
 )
@@ -120,6 +121,21 @@ def model_summary(model: str, tables: dict[str, list[dict]]) -> list[str]:
     return lines
 
 
+def fp4_summary(model: str, tables: dict[str, list[dict]]) -> list[str]:
+    # fp4 - one model's h4 to h8 checks (docs/fp4_design.md) and the position numbers by size
+    lines = [f"### {model}", "",
+             "| hypothesis | measure | estimate | 95% ci | n | threshold | met |",
+             "|---|---|---|---|---|---|---|"]
+    for h in rows_for(tables["fp4_hypotheses"], model):
+        lines.append(f"| {h['hypothesis']} | {h['measure']} | {num(h['estimate'], 4)} | {ci(h)} "
+                     f"| {h['n']} | {h['threshold']} | {h['met']} |")
+    lines += ["", "| tools | C0 episodes | earlier-listed share | relevant hit rate |", "|---|---|---|---|"]
+    for row in rows_for(tables["fp4_position"], model):
+        lines.append(f"| {row['n_tools']} | {row['n']} | {num(row['earlier_share'], 4)} "
+                     f"| {num(row['hit_rate'], 4)} |")
+    return lines + [""]
+
+
 def summary_text(tables: dict[str, list[dict]], records: list[dict], files: list[Path],
                  regraded: int = 0, changed: int = 0) -> str:
     # summary - what was read, how it was graded and the error rule up front, then one
@@ -130,8 +146,14 @@ def summary_text(tables: dict[str, list[dict]], records: list[dict], files: list
              f"grading: {regraded} saved replies re-graded with no model calls; "
              f"{changed} verdict(s) differ from the grade stored at run time.",
              f"hypothesis checks: {PILOT_NOTE}.", ""]
-    for model in sorted({r["model"] for r in records}):
+    for model in sorted({r["model"] for r in records if is_fp2(r)}):
         lines += model_summary(model, tables)
+    if "fp4_hypotheses" in tables:
+        lines += ["# fp4: larger toolsets, layouts and the warning", "",
+                  "a hypothesis holds when its estimate meets the threshold and, for a difference, "
+                  "the 95% interval excludes 0 (docs/fp4_design.md).", ""]
+        for model in sorted({r["model"] for r in records if is_fp4(r)}):
+            lines += fp4_summary(model, tables)
     return "\n".join(lines)
 
 
@@ -163,7 +185,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     # rescore - every verdict comes from the saved reply and today's grader (w10b rule 2)
     records, regraded, changed = rescore_records(records)
-    tables = all_tables(records)
+    # tables - fp2's from the 2-tool, no-warning episodes only; fp4's when there are any
+    tables = all_tables([r for r in records if is_fp2(r)])
+    if any(is_fp4(r) for r in records):
+        tables |= fp4_tables(records)
     out = Path(args.out) if args.out else default_out(Path(args.inputs[0]))
     out.mkdir(parents=True, exist_ok=True)
     for name, rows in tables.items():

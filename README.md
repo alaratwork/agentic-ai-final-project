@@ -45,10 +45,13 @@ app/                        the application: the agent and the simulated tool en
 ├── servers.py              one FastMCP stdio server per capability, exposing tools a and b
 ├── faults.py               the seeded fault injector: clean, explicit 503, silent wrong value
 ├── descriptions.py         rich and poor tool descriptions, rendered from one fact sheet
+├── overlap.py              FP4: four look-alike tools per capability, never returning an answer
+├── decoys.py               FP4: one server for the generic decoy tools in data/decoys.yaml
 ├── capabilities/           forecast, fx, stock, ferry, staff (base.py: the shared contract)
-└── data/                   world/ (the fictional Verrin Coast), facts/, templates/
+└── data/                   world/ (the fictional Verrin Coast), facts/, templates/, decoys.yaml
 evals/                      the evaluation suite
 ├── episodes.py             the conditions and tasks, expanded into seeded episode specs
+├── toolsets.py             FP4: an episode's tool list, the relevant tools at the layout's slots
 ├── prompts.py              the user message and the Study B reliability note
 ├── prefill.py              the already-failed first call of a prefilled episode
 ├── runner.py               run one episode end to end and return its record
@@ -56,9 +59,10 @@ evals/                      the evaluation suite
 ├── logger.py               one JSONL record per episode
 ├── cache.py  budget.py     response cache (free, exact replays) and the spend cap
 ├── metrics.py              re-grading, rates, Wilson and bootstrap intervals, hypotheses
+├── fp4_metrics.py          FP4: position, hit rate, description and note effects, H4 to H8
 └── data/                   conditions.yaml (the 20 cells), tasks.yaml (the 40 tasks)
 tests/                      offline pytest suite; test_layout.py checks the rules below
-configs/                    run configs (dev, smoke, pilot) and the Ollama Modelfile
+configs/                    run configs (dev, smoke, pilot, fp4/), delta/ job scripts, Ollama Modelfile
 run_app.py                  run the agent on one task and print every step
 run_eval.py                 run a config's episodes and save one record each
 judge_eval.py               check the grader against human labels (blind sample, then kappa)
@@ -66,6 +70,7 @@ score_eval.py               re-grade saved records and compute the metrics (no m
 view_trace.py               render one episode as an HTML page
 check_descriptions.py       check that both descriptions state every fact, with no banned word
 smoke_openrouter.py         six cheap paid episodes to run before a paid experiment
+make_figures.py             FP4's figures (pdf and png) from the metrics csvs
 results/<run>/<model>/      episodes.jsonl and manifest.jsonl; results/<run>/metrics/ and audit/
 docs/                       experiment reference, capability design, build log
 ```
@@ -124,6 +129,33 @@ intervals. `results/sample/` holds a small sample of records.
 Records go to `results/<run>/<model>/episodes.jsonl`: one folder per config, and one file per
 model, because every condition shares the same episode ids. Rerunning a command resumes where
 it stopped, model replies are cached, and paid runs stop at the config's `budget_usd`.
+
+### Running FP4
+
+The FP4 design is in [`docs/fp4_design.md`](docs/fp4_design.md). Its six configs share the run
+name `fp4`, so all of them write to `results/fp4/` under one budget. Use `--cache cache/fp4`, so
+no pilot reply is reused.
+
+```bash
+python -m evals.episodes configs/fp4/e2.yaml                 # preview: 1,440 episodes per model
+python run_eval.py --config configs/fp4/dev.yaml --cache cache/fp4-dev   # 24-episode check, phi-4-mini
+
+for e in e0 e1 e2 e3 e4a e4b; do
+  python run_eval.py --config configs/fp4/$e.yaml --models phi4-mini --cache cache/fp4
+  python run_eval.py --config configs/fp4/$e.yaml --models deepseek-v4-flash,qwen3.8-27b,gpt-oss-20b \
+      --workers 4 --cache cache/fp4
+done
+
+python score_eval.py results/fp4                             # fp2 tables + fp4_*.csv + summary.md
+python make_figures.py results/fp4                           # results/fp4/figures/*.pdf and *.png
+```
+
+The open-weight models (`qwen3-8b`, `gpt-oss-120b`) run on NCSA Delta with vLLM. Once per
+account, run `configs/delta/setup_env.sh` on a login node to build the environments and download
+the weights at the revisions pinned in `app/models.py`. Then submit one job per model:
+`sbatch --account=<account> --export=ALL,MODEL=qwen3-8b,WORK=<work folder> configs/delta/vllm_job.sbatch`.
+A model with no pinned revision is refused, and every record logs the revision, the vLLM version
+and the GPU.
 
 ## Conditions
 

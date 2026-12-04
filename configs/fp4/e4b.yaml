@@ -1,0 +1,19 @@
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# CONFIG layer - fp4 e4b: the warning in a 20-tool toolset
+# Does: runs the prefilled silent error (c2) at 20 tools, relevant tools first and last,
+#       with and without the warning
+# Does not: run other sizes - the warning study adds one larger toolset only
+# Reasoning: tests h8 where checking means finding the other relevant tool among 20.
+
+# 40 tasks x 1 cell x 2 layouts x 2 prompt variants x 1 rep = 160 episodes per model.
+
+name: fp4
+models: [phi4-mini, deepseek-v4-flash, qwen3.8-27b, gpt-oss-20b]
+tasks: all
+cells: [C2-silent-prefilled]
+sizes: [20]
+layouts: [FL, LF]
+prompt_variants: [none, warning]
+reps: 1
+budget_usd: 30.0

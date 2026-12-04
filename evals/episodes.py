@@ -10,6 +10,12 @@
 #       change episodes without an error. tests/test_episodes.py (29 tests) pins the 20
 #       cells, 1,600 specs for 40 tasks and the 80-episode dev config.
 #
+# fp4 (docs/fp4_design.md) adds three settings, each with a default that keeps fp2's
+# episodes exactly as they were: sizes (how many tools the agent sees, default 2),
+# layouts (which slots the two relevant tools take when there are more than 2) and
+# prompt_variants (none, or the warning). a setting at its default stays out of the
+# episode id, so fp2 ids and seeds do not change.
+#
 # conditions.yaml says what each condition is; a run config (configs/dev.yaml,
 # later pilot.yaml) picks models, tasks, cells, tool orders and reps.
 # expand_episodes() crosses them into one EpisodeSpec per episode (fp2 4.3:
@@ -49,10 +55,18 @@ TASKS_PATH = DATA_DIR / "tasks.yaml"
 
 STUDIES = ("A", "B")
 TOOL_ORDERS = ("ab", "ba")
-EXPOSURES = ("task_pairs", "all")
+# single - only role 1 is shown (fp4 e0: c0 gives the poor tool alone, c1 the rich one)
+EXPOSURES = ("task_pairs", "all", "single")
+# layouts - slot of role 1, then role 2: first, middle, last. the order is fixed, since a
+# layout's index sets the tool letters (letter_order)
+LAYOUTS = ("FM", "MF", "FL", "LF", "ML", "LM")
+PROMPT_VARIANTS = ("none", "warning")
+PAIR_SIZE = 2            # fp2: the task's two tools only
+MIN_TOOLSET = 6          # 2 relevant + 4 overlapping tools, before any irrelevant one
 CONDITION_KEYS = {"study", "styles", "flawed", "note", "prefilled"}
-CONFIG_KEYS = {"name", "models", "tasks", "cells", "tool_orders", "reps", "tool_exposure", "budget_usd"}
-OPTIONAL_KEYS = {"tool_exposure", "budget_usd"}
+CONFIG_KEYS = {"name", "models", "tasks", "cells", "tool_orders", "reps", "tool_exposure", "budget_usd",
+               "sizes", "layouts", "prompt_variants"}
+OPTIONAL_KEYS = {"tool_exposure", "budget_usd", "sizes", "layouts", "prompt_variants", "tool_orders"}
 SEED_RANGE = 2**31  # ollama and openrouter take a 32-bit seed
 
 
@@ -90,6 +104,9 @@ class EpisodeSpec:
     seed: int
     model: str
     tool_exposure: str
+    n_tools: int = PAIR_SIZE        # tools the agent sees (fp4)
+    layout: str | None = None       # slots of role 1 and role 2 when n_tools > 2 (fp4)
+    prompt_variant: str = "none"    # "warning" adds the fp4 warning as the system prompt
 
     @property
     def styles(self) -> dict[str, str]:
@@ -209,7 +226,22 @@ def validate_config(config: dict, cells: list[Cell] | None = None,
     _pick(config["models"], MODELS, "models")
     _pick(config["tasks"], tasks, "tasks")
     _pick(config["cells"], [c.name for c in cells], "cells")
-    _pick(config["tool_orders"], TOOL_ORDERS, "tool_orders")
+    sizes = config_sizes(config)
+    if PAIR_SIZE in sizes:
+        if "tool_orders" not in config:
+            raise ValueError("tool_orders is required when sizes include 2")
+        _pick(config["tool_orders"], TOOL_ORDERS, "tool_orders")
+    elif "tool_orders" in config:
+        raise ValueError("tool_orders only applies to size 2; larger toolsets set the letters by layout")
+    if any(n > PAIR_SIZE for n in sizes):
+        if "layouts" not in config:
+            raise ValueError("layouts is required when a size is above 2")
+        _pick(config["layouts"], LAYOUTS, "layouts")
+        if config.get("tool_exposure", "task_pairs") != "task_pairs":
+            raise ValueError("a size above 2 builds its own toolset; leave tool_exposure at task_pairs")
+    elif "layouts" in config:
+        raise ValueError("layouts only applies to sizes above 2")
+    _pick(config.get("prompt_variants", ["none"]), PROMPT_VARIANTS, "prompt_variants")
     reps = config["reps"]
     if isinstance(reps, bool) or not isinstance(reps, int) or reps < 1:
         raise ValueError("reps must be a whole number of at least 1")
@@ -220,9 +252,45 @@ def validate_config(config: dict, cells: list[Cell] | None = None,
     if budget is not None and (isinstance(budget, bool) or not isinstance(budget, (int, float))
                                or budget < 0):
         raise ValueError("budget_usd must be a number of at least 0")
-    paid = [m for m in _pick(config["models"], MODELS, "models") if MODELS[m]["backend"] != "ollama"]
+    # paid - only openrouter models cost money; ollama and vllm (the course gpus) are free
+    paid = [m for m in _pick(config["models"], MODELS, "models") if MODELS[m]["backend"] == "openrouter"]
     if paid and budget is None and require_budget:
         raise ValueError(f"budget_usd is required when the config has paid models {paid}")
+
+
+def config_sizes(config: dict) -> list[int]:
+    # sizes - 2 (fp2) or a toolset of at least 6 tools; whole numbers, no repeats
+    sizes = config.get("sizes", [PAIR_SIZE])
+    if not isinstance(sizes, list) or not sizes or len(set(sizes)) != len(sizes):
+        raise ValueError("sizes must be a non-empty list with no repeats")
+    for n in sizes:
+        if isinstance(n, bool) or not isinstance(n, int) or not (n == PAIR_SIZE or n >= MIN_TOOLSET):
+            raise ValueError(f"size {n!r} must be 2 or a whole number of at least {MIN_TOOLSET}")
+    # largest - every tool in the pool; imported here, since toolsets reads the decoy file
+    from evals.toolsets import max_tools
+    if max(sizes) > max_tools():
+        raise ValueError(f"size {max(sizes)} is more than the {max_tools()} tools there are")
+    return sizes
+
+
+def letter_order(task_index: int, layout: str) -> str:
+    # letters - above 2 tools the slot comes from the layout, so the letter is set apart
+    # from it: "ab" when task index + layout index is even. each layout then has half
+    # its tasks in each order, and each task sees both orders across the layouts
+    return "ab" if (task_index + LAYOUTS.index(layout)) % 2 == 0 else "ba"
+
+
+def arrangements(config: dict, task_index: int) -> list[tuple[int, str, str | None]]:
+    # arrange - (size, tool order, layout) for one task: both configured orders at size 2,
+    # one entry per layout above it, with the letters from letter_order
+    out = []
+    for n in config_sizes(config):
+        if n == PAIR_SIZE:
+            out += [(n, order, None) for order in _pick(config["tool_orders"], TOOL_ORDERS, "tool_orders")]
+        else:
+            out += [(n, letter_order(task_index, layout), layout)
+                    for layout in _pick(config["layouts"], LAYOUTS, "layouts")]
+    return out
 
 
 def expand_episodes(config: dict, conditions: dict | None = None,
@@ -234,6 +302,10 @@ def expand_episodes(config: dict, conditions: dict | None = None,
     validate_config(config, cells, tasks, require_budget)
     by_name = {c.name: c for c in cells}
     exposure = config.get("tool_exposure", "task_pairs")
+    variants = _pick(config.get("prompt_variants", ["none"]), PROMPT_VARIANTS, "prompt_variants")
+    # index - a task's place in the whole task file, so its letters never depend on
+    # which tasks a config happens to pick
+    task_index = {task_id: i for i, task_id in enumerate(tasks)}
     specs = []
     for model in _pick(config["models"], MODELS, "models"):
         for rep in range(config["reps"]):
@@ -244,9 +316,10 @@ def expand_episodes(config: dict, conditions: dict | None = None,
                 stem = CAPABILITIES[capability].tool_stem
                 for cell_name in _pick(config["cells"], by_name, "cells"):
                     cell = by_name[cell_name]
-                    for order in _pick(config["tool_orders"], TOOL_ORDERS, "tool_orders"):
-                        specs.append(_make_spec(cell, order, task_id, capability, stem,
-                                                rep, model, exposure))
+                    for n_tools, order, layout in arrangements(config, task_index[task_id]):
+                        for variant in variants:
+                            specs.append(_make_spec(cell, order, task_id, capability, stem, rep,
+                                                    model, exposure, n_tools, layout, variant))
     # check - two specs with the same id would overwrite each other in the log
     keys = Counter((s.model, s.episode_id) for s in specs)
     dupes = [k for k, n in keys.items() if n > 1]
@@ -256,15 +329,23 @@ def expand_episodes(config: dict, conditions: dict | None = None,
 
 
 def spec_for(task_id: str, cell: str, order: str = "ab", rep: int = 0, model: str = "phi4-mini",
-             tool_exposure: str = "task_pairs") -> EpisodeSpec:
-    # one - the spec a full run would give this episode (same id, same seed)
+             tool_exposure: str = "task_pairs", n_tools: int = PAIR_SIZE, layout: str | None = None,
+             prompt_variant: str = "none") -> EpisodeSpec:
+    # one - the spec a full run would give this episode (same id, same seed). above 2
+    # tools the layout sets the letters, so order is not used there
     config = {"name": "one", "models": [model], "tasks": [task_id], "cells": [cell],
-              "tool_orders": [order], "reps": rep + 1, "tool_exposure": tool_exposure}
+              "reps": rep + 1, "tool_exposure": tool_exposure, "sizes": [n_tools],
+              "prompt_variants": [prompt_variant]}
+    if n_tools == PAIR_SIZE:
+        config["tool_orders"] = [order]
+    else:
+        config["layouts"] = [layout]
     return next(s for s in expand_episodes(config, require_budget=False) if s.rep == rep)
 
 
 def _make_spec(cell: Cell, order: str, task_id: str, capability: str, stem: str,
-               rep: int, model: str, exposure: str) -> EpisodeSpec:
+               rep: int, model: str, exposure: str, n_tools: int = PAIR_SIZE,
+               layout: str | None = None, prompt_variant: str = "none") -> EpisodeSpec:
     # build - styles and flaw are stored with the tool order already applied, so the
     # runner never has to swap them itself
     styles, flawed = apply_order(cell, order)
@@ -275,6 +356,10 @@ def _make_spec(cell: Cell, order: str, task_id: str, capability: str, stem: str,
              "tool_order": order, "style_a": styles["a"], "style_b": styles["b"],
              "flawed_tool": f"{stem}_{flawed}" if flawed else None, "note": cell.note,
              "rep": rep, "tool_exposure": exposure}
+    # fp4 - a setting at its default stays out of the id, so fp2 ids and seeds are unchanged
+    extra = {"n_tools": n_tools, "layout": layout, "prompt_variant": prompt_variant}
+    defaults = {"n_tools": PAIR_SIZE, "layout": None, "prompt_variant": "none"}
+    trial |= {k: v for k, v in extra.items() if v != defaults[k]}
     episode_id = make_episode_id(trial)
     seed = stable_int("seed", episode_id) % SEED_RANGE
     return EpisodeSpec(episode_id=episode_id, seed=seed, model=model, **trial)
@@ -284,9 +369,11 @@ def _make_spec(cell: Cell, order: str, task_id: str, capability: str, stem: str,
 
 def _line(s: EpisodeSpec) -> str:
     # line - fixed-width columns, so a long --list stays readable
+    extra = f" n={s.n_tools} layout={s.layout}" if s.n_tools != PAIR_SIZE else ""
+    extra += " warning" if s.prompt_variant == "warning" else ""
     return (f"{s.episode_id}  {s.model:<10} {s.task_id:<6} {s.cell:<24} {s.tool_order}  "
             f"a={s.style_a:<4} b={s.style_b:<4} flawed={s.flawed_tool or '-':<19} "
-            f"note={'yes' if s.note else 'no ':<3} seed={s.seed}")
+            f"note={'yes' if s.note else 'no ':<3} seed={s.seed}{extra}")
 
 # useful functions end
 
@@ -301,16 +388,19 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     config = load_config(args.config)
     specs = expand_episodes(config)
-    sizes = {k: len(_pick(config[k], known, k)) for k, known in
-             [("models", MODELS), ("tasks", load_tasks()),
-              ("cells", [c.name for c in expand_cells(load_conditions())]),
-              ("tool_orders", TOOL_ORDERS)]}
+    counts = {k: len(_pick(config[k], known, k)) for k, known in
+              [("models", MODELS), ("tasks", load_tasks()),
+               ("cells", [c.name for c in expand_cells(load_conditions())])]}
+    per_task = len(arrangements(config, 0)) * len(config.get("prompt_variants", ["none"]))
     # show - the total and how it splits, then the specs themselves
-    print(f"{args.config}: {len(specs)} episodes = {sizes['models']} model(s) x {config['reps']} rep(s)"
-          f" x {sizes['tasks']} task(s) x {sizes['cells']} cell(s) x {sizes['tool_orders']} order(s)")
-    for field in ("episode_type", "study", "condition", "tool_order"):
-        counts = Counter(getattr(s, field) for s in specs)
-        print(f"  by {field}: " + " · ".join(f"{k} {n}" for k, n in counts.items()))
+    print(f"{args.config}: {len(specs)} episodes = {counts['models']} model(s) x {config['reps']} rep(s)"
+          f" x {counts['tasks']} task(s) x {counts['cells']} cell(s) x {per_task} arrangement(s)")
+    for field in ("episode_type", "study", "condition", "tool_order", "n_tools", "layout",
+                  "prompt_variant"):
+        split = Counter(getattr(s, field) for s in specs)
+        if field in ("n_tools", "layout", "prompt_variant") and len(split) == 1:
+            continue    # fp4 settings are shown only when a config varies them
+        print(f"  by {field}: " + " · ".join(f"{k} {n}" for k, n in split.items()))
     print()
     for s in specs if args.list else specs[:4]:
         print(_line(s))

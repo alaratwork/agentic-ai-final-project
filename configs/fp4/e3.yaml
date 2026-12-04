@@ -1,0 +1,20 @@
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# CONFIG layer - fp4 e3: the reliability note in larger toolsets
+# Does: runs study b's b1 (evidence alone) and b3 (evidence against the description)
+#       with explicit errors at 10, 20 and 50 tools, the relevant tools first and last
+# Does not: rerun the no-note control - e2's c0 and c1 episodes at the same task, size
+#       and layout are that control for the first call
+# Reasoning: tests whether shown evidence matters more as the toolset grows (h7). fl
+#       and lf put position and evidence on the same or opposite sides.
+
+# 40 tasks x 2 cells x 3 sizes x 2 layouts x 1 rep = 480 episodes per model.
+
+name: fp4
+models: [phi4-mini, deepseek-v4-flash, qwen3.8-27b, gpt-oss-20b]
+tasks: all
+cells: [B1-explicit, B3-explicit]
+sizes: [10, 20, 50]
+layouts: [FL, LF]
+reps: 1
+budget_usd: 30.0

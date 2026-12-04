@@ -16,7 +16,9 @@
 # alone. why empty: a neutral one-sentence base made phi-4-mini write its tool
 # call as text ("funty[...]") in 13/40 c0 episodes vs 2/40 with no system
 # message, same seeds (2026-11-29, docs/progress.md). nothing here may mention
-# failures, switching or checking answers, which would bias rq2.
+# failures, switching or checking answers, which would bias rq2 - apart from
+# fp4's warning, sent only in its own cells (prompt_variant "warning"), where
+# that mention is the manipulation being tested (docs/fp4_design.md, h8).
 # the note is honest: its rates come from the episode's own fault schedule
 # (fp2 4.7), so 100% for a reliable tool and 70% for the flawed one.
 
@@ -35,6 +37,8 @@ from evals.episodes import TASKS_PATH, EpisodeSpec
 
 SYSTEM_PROMPT = ""  # base text shared by every cell; empty, see above
 NOTE_TEMPLATE = "Recent call success: {a} {a_rate}%, {b} {b_rate}%."
+# warning - fixed in docs/fp4_design.md before any fp4 run; it does not say to check
+WARNING = "Tools can occasionally return incorrect results."
 
 
 def load_instruction(path=TASKS_PATH) -> str:
@@ -58,9 +62,15 @@ def reliability_note(spec: EpisodeSpec) -> str | None:
     return NOTE_TEMPLATE.format(a=names["a"], a_rate=rates["a"], b=names["b"], b_rate=rates["b"])
 
 
+def warning(spec: EpisodeSpec) -> str | None:
+    # warning - fp4's warning cells only
+    return WARNING if spec.prompt_variant == "warning" else None
+
+
 def system_prompt(spec: EpisodeSpec) -> str:
-    # system - the base text, then the note in study b; "" means no system message
-    return "\n\n".join(p for p in (SYSTEM_PROMPT, reliability_note(spec)) if p)
+    # system - the base text, the note in study b, the warning in its cells;
+    # "" means no system message
+    return "\n\n".join(p for p in (SYSTEM_PROMPT, reliability_note(spec), warning(spec)) if p)
 
 
 def user_prompt(task: dict, instruction: str) -> str:

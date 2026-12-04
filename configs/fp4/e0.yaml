@@ -1,0 +1,22 @@
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# CONFIG layer - fp4 e0: single-tool baselines, the rich tool alone and the poor tool alone
+# Does: runs every task with only role 1 shown - c0 gives the poor tool alone, c1 the
+#       rich one - so the two descriptions can be compared without a competitor
+# Does not: choose which models run now - --models on run_eval.py does
+# Reasoning: if the rich and poor tools succeed equally often alone (exact mcnemar per
+#       model), a difference in the pair conditions is about choice, not about one
+#       description working better (docs/fp4_design.md, e0).
+
+# 40 tasks x 2 cells x 1 order x 1 rep = 80 episodes per model.
+# all fp4 configs share the run name, so every experiment lands in results/fp4/<model>/
+# and one budget covers them. always run with --cache cache/fp4 (no pilot reply reused).
+
+name: fp4
+models: [phi4-mini, deepseek-v4-flash, qwen3.8-27b, gpt-oss-20b]
+tasks: all
+cells: [C0, C1]
+tool_orders: [ab]
+reps: 1
+tool_exposure: single
+budget_usd: 30.0   # total for results/fp4, all experiments together

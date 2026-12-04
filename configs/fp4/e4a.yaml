@@ -1,0 +1,19 @@
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# CONFIG layer - fp4 e4a: the warning with the task's two tools
+# Does: adds the warning ("Tools can occasionally return incorrect results.") to a
+#       prefilled silent error (c2) and to clean episodes (c0), both tool orders
+# Does not: rerun the no-warning control - e1's c2-silent-prefilled and c0 are it
+# Reasoning: tests whether being told tools can be wrong makes agents check (h8), and
+#       what the warning costs when nothing is wrong (over-verification on c0).
+
+# 40 tasks x 2 cells x 2 tool orders x 1 rep = 160 episodes per model.
+
+name: fp4
+models: [phi4-mini, deepseek-v4-flash, qwen3.8-27b, gpt-oss-20b]
+tasks: all
+cells: [C2-silent-prefilled, C0]
+tool_orders: [ab, ba]
+prompt_variants: [warning]
+reps: 1
+budget_usd: 30.0

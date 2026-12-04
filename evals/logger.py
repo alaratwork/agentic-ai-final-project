@@ -71,6 +71,13 @@ def build_record(spec: dict, info: dict, result: dict | None, grade: dict | None
         "settings": info["settings"],
         # styles - which tool showed the rich or poor description (the manipulated variable)
         "styles": spec.get("styles"),
+        # toolset - fp4: how many tools, where the relevant two sat, the warning, and every
+        # tool the agent was shown in order (fp2 episodes: 2, no layout, no warning, a then b)
+        "tool_exposure": spec.get("tool_exposure"),
+        "n_tools": spec.get("n_tools", 2),
+        "layout": spec.get("layout"),
+        "prompt_variant": spec.get("prompt_variant", "none"),
+        "tool_list": spec.get("tool_list"),
         "fault": spec["fault"],
         # prompt - the system prompt as sent, so the study b note is auditable
         "note": spec.get("note"),

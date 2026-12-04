@@ -1,0 +1,21 @@
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# CONFIG layer - fp4 development check on phi-4-mini, not fp4 data
+# Does: runs a few episodes of every new fp4 setting (sizes 2 and 50, two layouts, the
+#       warning) on two tasks, to measure tokens per call and check the toolset order
+# Does not: produce results for the paper - it writes to results/fp4-dev
+# Reasoning: catches a broken toolset, an overflowing context or a wrong order on the
+#       free local model before any paid or gpu run.
+#   python run_eval.py --config configs/fp4/dev.yaml --cache cache/fp4-dev
+
+# 2 tasks x 2 cells x (1 order at size 2 + 2 layouts at size 50) x 2 variants = 24 episodes.
+
+name: fp4-dev
+models: [phi4-mini]
+tasks: [fc-01, st-01]
+cells: [C0, C2-silent-prefilled]
+sizes: [2, 50]
+tool_orders: [ab]
+layouts: [FL, ML]
+prompt_variants: [none, warning]
+reps: 1

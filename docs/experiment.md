@@ -174,7 +174,12 @@ One JSON object per episode. Main fields: `episode_id`, `task_id`, `condition`, 
 `first_tool`, `final_text`, `final_answer`, `expected`, `perturbed_answer`, `correct`,
 `matches_perturbed`, `steps`, `finish_reasons` (why each model reply ended), `tokens_in`,
 `tokens_out`, `cost`, `wall_time`, `status` (`ok`, `no_tool_call`, `step_cap`, `timeout`,
-`error`), `error`, `cache_hits`, `cache_misses`. Failures are saved as records with a status,
+`context_overflow`, `error`), `error`, `cache_hits`, `cache_misses`. FP4 adds `tool_exposure`,
+`n_tools`, `layout`, `prompt_variant` and `tool_list` (every tool the agent was shown, in order).
+`context_overflow` means a local model reported a prompt filling 45% of its context window or
+more. Ollama does not fail on a prompt that is too long; it drops about half the window and
+reports the cut size, so that is what a cut prompt looks like. FP4's largest prompt is about
+4,300 tokens, far below. Such an episode stays in the denominator, like `step_cap`. Failures are saved as records with a status,
 never dropped: a provider error, a reply the provider cut off (`finish_reason: error`) and a
 request with no reply within 300 s are `error` (left out of the rates, rerun by
 `--retry-errors`). `--rerun <episode ids>` runs named episodes again whatever their last
@@ -188,27 +193,58 @@ record says. A small sample is in `results/sample/`.
 | `deepseek-v4-flash` | OpenRouter | `deepseek/deepseek-v4-flash` (`-20260423`) | DeepInfra fp8 | no reasoning parameter |
 | `qwen3.8-27b` | OpenRouter | `qwen/qwen3.8-27b` (`-20260814`) | DeepInfra fp8 | reasoning effort low |
 | `gpt-oss-20b` | OpenRouter | `openai/gpt-oss-20b` | DeepInfra bf16 | reasoning effort low |
+| `qwen3-8b` | vLLM on NCSA Delta (FP4) | `Qwen/Qwen3-8B` (revision pinned before the run) | own GPU, bf16 | thinking off; hermes tool parser |
+| `gpt-oss-120b` | vLLM on NCSA Delta (FP4) | `openai/gpt-oss-120b` (revision pinned before the run) | own GPU | reasoning effort low; openai tool parser |
 
 All models: temperature 0.5, top_p 1.0, the episode's seed (derived from its id), step cap 10,
-300 s per episode. Output cap: 1,024 tokens (phi-4-mini), 4,096 (OpenRouter, reasoning
-included). OpenRouter requests pin one provider:
+300 s per episode. Output cap: 1,024 tokens (phi-4-mini), 4,096 (OpenRouter and vLLM, reasoning
+included). phi-4-mini's context window is 16,384 tokens from FP4 on (8,192 in the pilot). vLLM
+records log the revision, tool parser, data type, vLLM version and GPU name. OpenRouter requests pin one provider:
 `provider: {order: [<one>], allow_fallbacks: false, require_parameters: true}`.
+
+## FP4: larger toolsets
+
+The design, hypotheses and counts are in [fp4_design.md](fp4_design.md). How it runs:
+
+- **Configs.** `configs/fp4/e0.yaml` to `e4b.yaml` set the new keys `sizes` (default `[2]`),
+  `layouts` (needed above 2 tools, where `tool_orders` is not allowed), `prompt_variants`
+  (`none` or `warning`) and `tool_exposure: single` (E0). A setting at its default stays out of
+  the episode id, so FP2's ids and seeds are unchanged.
+- **Toolsets.** `evals/toolsets.py` builds each episode's list: the two relevant tools at the
+  layout's slots (first = 1, middle = ceil(N/2), last = N), the task capability's four
+  look-alikes (`app/overlap.py`) and N - 6 irrelevant tools drawn from the other capabilities'
+  tools and the decoys (`app/data/decoys.yaml`), all seeded by the episode id. The tool letters
+  come from the layout and the task's index, so the earlier slot is `_a` in exactly half the
+  episodes. The agent binds exactly that list, in order (`app/agent.py`, `tool_order`).
+- **Servers.** The task's server runs with `--overlap`; other capabilities' servers and the
+  decoy server (`python -m app.decoys`) start only when the list holds one of their tools. Only
+  the task's two tools can fail.
+- **Warning.** `prompt_variant: warning` sends "Tools can occasionally return incorrect
+  results." as the system prompt.
+- **Metrics.** `score_eval.py` computes FP2's tables from the 2-tool, no-warning episodes only,
+  and FP4's from all records: `fp4_first_call.csv` (where first calls went, per size, cell and
+  layout), `fp4_position.csv` (earlier-listed share and hit rate), `fp4_effects.csv`
+  (description and note effects), `fp4_trend.csv` (logistic slope per doubling of the toolset),
+  `fp4_warning.csv`, `fp4_equivalence.csv` (E0, exact McNemar) and `fp4_hypotheses.csv` (H4 to
+  H8). `make_figures.py results/fp4` draws the three figures from those files.
 
 ## Repository layout
 
 ```
-app/                the application: agent, models, servers, faults, descriptions, capabilities/
+app/                the application: agent, models, servers, faults, descriptions, capabilities/,
+                    overlap (FP4 look-alikes), decoys (FP4 decoy server)
 app/data/           world/ (the fictional Verrin Coast, one JSON per capability), facts/
                     (one fact sheet per capability), templates/ (rich.j2 and poor.j2)
-evals/              the evaluation suite: episodes, prompts, prefill, runner, grader, logger,
-                    cache, budget, metrics
+evals/              the evaluation suite: episodes, toolsets, prompts, prefill, runner, grader,
+                    logger, cache, budget, metrics, fp4_metrics
 evals/data/         conditions.yaml (the 20 cells), tasks.yaml (40 single-step tasks;
                     answers computed, never stored)
-configs/            dev.yaml, pilot.yaml, smoke.yaml, ollama/ (Modelfile)
+configs/            dev.yaml, pilot.yaml, smoke.yaml, fp4/ (e0 to e4b, dev), delta/ (setup and
+                    slurm job for the vLLM models), ollama/ (Modelfile)
 *.py at the root    run_app, run_eval, judge_eval, score_eval, view_trace,
-                    check_descriptions, smoke_openrouter
+                    check_descriptions, smoke_openrouter, make_figures
 tests/              pytest tests (offline); test_layout.py checks the W10b rules
 results/            dev/ and pilot/ runs, sample/ records
-docs/               progress.md (build log and every change since FP2), capability_design.md,
+docs/               fp4_design.md, progress.md (build log and every change since FP2), capability_design.md,
                     architecture.jpeg, reference/
 ```

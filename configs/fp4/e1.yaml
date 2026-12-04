@@ -1,0 +1,19 @@
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# CONFIG layer - fp4 e1: fp2's full design with the task's two tools
+# Does: runs all 20 cells in both tool orders on all 40 tasks, which tests fp2's
+#       hypotheses h1 to h3 and gives the 2-tool point for e2, e3 and e4
+# Does not: choose which models run now - --models on run_eval.py does
+# Reasoning: the pilot ran 10 tasks; fp4 runs all 40 once instead of 15 three times,
+#       for more tasks at about the same n per cell (docs/fp4_design.md).
+
+# 40 tasks x 20 cells x 2 tool orders x 1 rep = 1,600 episodes per model.
+
+name: fp4
+models: [phi4-mini, deepseek-v4-flash, qwen3.8-27b, gpt-oss-20b]
+tasks: all
+cells: all
+tool_orders: [ab, ba]
+reps: 1
+tool_exposure: task_pairs
+budget_usd: 30.0

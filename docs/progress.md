@@ -412,3 +412,44 @@ Before the paid half we reviewed every file. All of these are fixed:
   assign the letter independently of the slot, and H4b tests which one drives the choice.
 - phi-4-mini's context window goes to 16,384 tokens for FP4, since a 50-tool list does not
   fit in 8,192.
+
+## FP4 harness: toolsets, look-alikes, decoys, the warning, vLLM (2026-12-04)
+- Episode specs got three settings: toolset size, layout and prompt variant. Each one stays out
+  of the episode id at its default, so every FP2 id and seed is unchanged; a test checks the
+  400 pilot ids against E1's. The FP4 configs expand to 80, 1,600, 1,440, 480, 160 and 160
+  episodes per model, 3,920 in all, as designed.
+- `evals/toolsets.py` builds an episode's tool list from its id. Across E2 the earlier-listed
+  relevant tool is `_a` in 720 episodes and `_b` in 720, which is what H4b needs.
+- We wrote four look-alike tools per capability (`app/overlap.py`) and 32 decoys
+  (`app/data/decoys.yaml`, served by `app/decoys.py`). A test calls every look-alike with every
+  task's arguments and checks no reply holds that task's answer. It caught two cases while we
+  wrote them: a training course named after the customs department (a staff answer), and a
+  contacts reply that repeated the department name. Both were renamed. Another test caught a
+  banned word ("best") in a decoy description.
+- The agent now binds exactly the toolset, in order, when it is given one; FP2 episodes pass
+  no order, so their requests and cache keys are byte-identical to before.
+- The warning is a prompt variant. Records gained `tool_exposure`, `n_tools`, `layout`,
+  `prompt_variant` and `tool_list`, and the trace page lists the toolset with its slots.
+- Models: phi-4-mini's context went to 16,384 tokens, and a guard logs `context_overflow` for
+  a prompt Ollama cut. A `vllm` backend serves `qwen3-8b`
+  (thinking off) and `gpt-oss-120b` (low reasoning, as gpt-oss-20b); a run is refused until
+  a revision is pinned. Only OpenRouter models need a budget now.
+- `evals/fp4_metrics.py` computes the FP4 measures and H4 to H8; FP2's tables now read only
+  2-tool, no-warning episodes. Rescoring the pilot gives the same CSVs as before, apart from a
+  new `n_context_overflow` column (all 0) in `success.csv`. `make_figures.py` draws the three
+  figures (matplotlib 3.10.8 added to requirements); the colors passed a color-blind check and
+  each model also has its own marker.
+- `configs/delta/` holds the setup script and the Slurm job for the vLLM models. Neither has
+  run yet: the cluster account is still being set up.
+- Development run on phi-4-mini (`configs/fp4/dev.yaml`, 24 episodes, not FP4 data): no
+  errors. Measured input per model call: about 370 tokens with 2 tools and 4,300 with 50,
+  below our 6,500 estimate, so the cost estimates in the design are on the safe side. A
+  50-tool episode took 13 to 17 s on the Mac. Correction to the design entry above: 50 tools
+  do fit in 8,192 tokens for phi-4-mini; we keep 16,384 as headroom.
+- The development run also showed our first overflow guard did not work. With the window cut
+  to 4,096 on purpose, Ollama dropped about half the prompt and reported 2,050 input tokens,
+  so a guard looking for a prompt near the full window never fired, and the episode looked
+  like an ordinary `no_tool_call`. The guard now flags a reported prompt filling 45% of the
+  window or more; the same episode is now `context_overflow`, and at 16,384 it is `ok`.
+- Checked: 502 tests pass (101 new).
+

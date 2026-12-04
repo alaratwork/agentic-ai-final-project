@@ -28,6 +28,7 @@ from langchain_core.messages import AIMessage
 from app.agent import run_episode
 from app.capabilities import CAPABILITIES
 from app.faults import annotate_outcomes
+from app.decoys import decoy_connection
 from app.models import MODELS, get_chat_model, model_info
 from app.servers import stdio_connection
 from evals.budget import message_cost
@@ -37,6 +38,7 @@ from evals.grader import grade
 from evals.logger import build_record
 from evals.prefill import is_prefill_message, prefill_call
 from evals.prompts import build_messages, load_instruction, system_prompt
+from evals.toolsets import PAIR_SIZE, servers_for, tool_list
 # imports end
 
 
@@ -49,18 +51,33 @@ EPISODE_TIMEOUT_S = 300
 
 def connections_for(spec: EpisodeSpec) -> dict[str, dict]:
     # servers - the task's pair carries the condition (styles and fault schedule);
-    # with tool_exposure "all", the other four pairs are added, reliable and poor/poor
+    # with tool_exposure "all", the other four pairs are added, reliable and poor/poor.
+    # an fp4 toolset starts the servers its tool list needs (toolsets.servers_for)
+    if spec.n_tools > PAIR_SIZE:
+        return {key: decoy_connection() if s["capability"] is None else
+                stdio_connection(s["capability"], s["fault"], s["styles"], overlap=s["overlap"])
+                for key, s in servers_for(spec).items()}
     task_pair = stdio_connection(spec.capability, spec.schedule_params(), spec.styles)
-    if spec.tool_exposure == "task_pairs":
+    if spec.tool_exposure in ("task_pairs", "single"):
         return {spec.capability: task_pair}
     return {cap: task_pair if cap == spec.capability else stdio_connection(cap)
             for cap in CAPABILITIES}
 
 
+def bound_order(spec: EpisodeSpec) -> list[str] | None:
+    # order - fp4 toolsets and single-tool episodes bind a set list; fp2 episodes keep the
+    # servers' own order (a then b), so their requests are byte-identical to before fp4
+    if spec.n_tools > PAIR_SIZE or spec.tool_exposure == "single":
+        return tool_list(spec)
+    return None
+
+
 def record_spec(spec: EpisodeSpec, sent_prompt: str | None) -> dict:
-    # shape - the spec as the logger reads it
+    # shape - the spec as the logger reads it, with the tools the agent was shown in order
     fault = {"flawed_tool": spec.flawed_tool, "flaw_type": spec.flaw_type, "mode": spec.episode_type}
-    return {**spec.to_dict(), "styles": spec.styles, "fault": fault, "system_prompt": sent_prompt}
+    shown = tool_list(spec) if spec.tool_exposure != "all" else None
+    return {**spec.to_dict(), "styles": spec.styles, "fault": fault, "system_prompt": sent_prompt,
+            "tool_list": shown}
 
 
 def describe_error(exc: BaseException) -> str:
@@ -88,6 +105,24 @@ def finish_reasons(messages: list) -> list[str | None]:
     # output cap) or "error" (the provider cut it off); ollama calls it done_reason
     meta = [m.response_metadata or {} for m in model_replies(messages)]
     return [md.get("finish_reason") or md.get("done_reason") for md in meta]
+
+
+# overflow - share of the context window a reported prompt may fill before we treat it as
+# cut. ollama does not fail on an over-long prompt: it drops about half the window and
+# reports the cut size. measured on 2026-12-04: a 50-tool prompt of about 4,300 tokens in a
+# 4,096-token window came back as 2,050 input tokens and no tool call. fp4's largest prompt
+# is about 4,300 tokens, far below 0.45 of phi-4-mini's 16,384
+OVERFLOW_SHARE = 0.45
+
+
+def overflowed(messages: list, settings: dict) -> bool:
+    # overflow - a local model reported a prompt filling OVERFLOW_SHARE of its window or more,
+    # which is what a cut prompt looks like; only models with a num_ctx (ollama)
+    num_ctx = settings.get("num_ctx")
+    if not num_ctx:
+        return False
+    limit = OVERFLOW_SHARE * num_ctx
+    return any((m.usage_metadata or {}).get("input_tokens", 0) >= limit for m in model_replies(messages))
 
 
 def episode_cost(messages: list, provider: str) -> float | None:
@@ -140,7 +175,8 @@ def run_spec(spec: EpisodeSpec, model: BaseChatModel | None = None, info: dict |
             model = get_chat_model(spec.model, seed=spec.seed)
         if store is not None:
             cached = model = CachedChatModel(inner=model, store=store, key_base=cache_base(spec, info))
-        episode = run_episode(model, connections_for(spec), messages, prefill=prefill)
+        episode = run_episode(model, connections_for(spec), messages, prefill=prefill,
+                              tool_order=bound_order(spec))
         result = asyncio.run(bounded(episode, timeout, model if own_model else None))
         result["cost"] = episode_cost(result["messages"], info["provider"])
         result["finish_reasons"] = finish_reasons(result["messages"])
@@ -161,6 +197,10 @@ def run_spec(spec: EpisodeSpec, model: BaseChatModel | None = None, info: dict |
     # prompt - logged as sent; None when no system message was sent (study a)
     sent = system_prompt(spec) or None
     record = build_record(record_spec(spec, sent), info, result, graded, wall, error, mismatches)
+    if result and record["status"] not in ("error", "timeout") and overflowed(result["messages"],
+                                                                             info["settings"]):
+        # overflow - the model may have seen a cut prompt, so its behavior is not comparable
+        record["status"] = "context_overflow"
     if timed_out:
         replies = cached.stats["hits"] + cached.stats["misses"] if cached else None
         if replies == 0:

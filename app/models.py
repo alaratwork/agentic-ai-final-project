@@ -27,6 +27,10 @@ from langchain_openai import ChatOpenAI
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
+# vllm - fp4's open-weight models on the course gpu allocation (ncsa delta) run behind
+# vllm's openai-compatible server; the job script sets VLLM_BASE_URL, VLLM_VERSION and
+# GPU_NAME (configs/delta/vllm_job.sbatch)
+VLLM_URL = "http://localhost:8000/v1"
 
 # decoding - held fixed across every condition and model (fp2 4.2)
 DECODING = {"temperature": 0.5, "top_p": 1.0}
@@ -34,7 +38,7 @@ DECODING = {"temperature": 0.5, "top_p": 1.0}
 # phi-4-mini reply ran for 9+ minutes and stalled a run; normal replies are < 300
 MAX_OUTPUT_TOKENS = 1024
 # cap - openrouter counts reasoning tokens toward the cap, so the paid models get
-# more room; it still bounds a runaway reply (phase 11)
+# more room; it still bounds a runaway reply (phase 11). the vllm models get the same
 OPENROUTER_MAX_OUTPUT_TOKENS = 4096
 # requests - per-request timeout and retries on rate limits, 5xx and dropped
 # connections (the openai client backs off between tries); after that the
@@ -51,8 +55,15 @@ MAX_RETRIES = 3
 # one provider is pinned per model with no fallbacks, and it must support every
 # parameter we send (tools, temperature, top_p, max_tokens, seed, reasoning).
 # deepinfra serves all three at standard precision, so the provider is constant.
+# phi4-mini's context went from 8192 to 16384 tokens for fp4 (2026-12-04), as headroom:
+# a 50-tool prompt measured about 4,300 tokens per call, and ollama cuts a prompt that does
+# not fit without an error (runner.overflowed detects that).
+# vllm models (fp4): the hugging face id, a revision pinned before any run (a run is
+# refused without one), the tool-call parser vllm needs for the model's format, and
+# extra request fields. qwen3-8b runs with thinking off and gpt-oss-120b at low
+# reasoning effort, as gpt-oss-20b; both choices are checked in the tool-call smoke test.
 MODELS = {
-    "phi4-mini": {"backend": "ollama", "model": "phi4-mini-tools:latest", "num_ctx": 8192,
+    "phi4-mini": {"backend": "ollama", "model": "phi4-mini-tools:latest", "num_ctx": 16384,
                   "build": "ollama create phi4-mini-tools -f configs/ollama/phi4-mini-tools.Modelfile"},
     "deepseek-v4-flash": {"backend": "openrouter", "model": "deepseek/deepseek-v4-flash",
                           "snapshot": "deepseek/deepseek-v4-flash-20260423",
@@ -63,6 +74,12 @@ MODELS = {
     "gpt-oss-20b": {"backend": "openrouter", "model": "openai/gpt-oss-20b",
                     "snapshot": "openai/gpt-oss-20b",
                     "provider": "deepinfra/bf16", "reasoning_effort": "low"},
+    "qwen3-8b": {"backend": "vllm", "model": "Qwen/Qwen3-8B", "revision": None,
+                 "tool_parser": "hermes", "dtype": "bfloat16", "reasoning_effort": None,
+                 "extra_body": {"chat_template_kwargs": {"enable_thinking": False}}},
+    "gpt-oss-120b": {"backend": "vllm", "model": "openai/gpt-oss-120b", "revision": None,
+                     "tool_parser": "openai", "dtype": "auto", "reasoning_effort": "low",
+                     "extra_body": {}},
 }
 
 
@@ -113,10 +130,35 @@ def openrouter_key() -> str:
     return key
 
 
+def vllm_body(spec: dict) -> dict:
+    # body - vllm request fields: the output cap, the model's extra fields and its
+    # reasoning effort when it has one
+    body = {"max_tokens": OPENROUTER_MAX_OUTPUT_TOKENS, **spec.get("extra_body", {})}
+    if spec.get("reasoning_effort"):
+        body["reasoning_effort"] = spec["reasoning_effort"]
+    return body
+
+
+def vllm_kwargs(spec: dict, seed: int) -> dict:
+    # settings - what chatopenai gets for a vllm server; it needs no real key
+    return {"model": spec["model"], "base_url": os.environ.get("VLLM_BASE_URL", VLLM_URL),
+            "api_key": "EMPTY", "seed": seed, "timeout": REQUEST_TIMEOUT_S,
+            "max_retries": MAX_RETRIES, "extra_body": vllm_body(spec), **DECODING}
+
+
 def model_info(name: str) -> dict:
     # describe - what the log records about a model; for ollama also the
     # exact digest and quantization of the local build
     spec = MODELS[name]
+    if spec["backend"] == "vllm":
+        # vllm - the exact weights (id and revision), how calls are parsed, and where it ran
+        return {"model": name, "provider": "vllm", "backend_model": spec["model"],
+                "settings": {**DECODING, "max_output_tokens": OPENROUTER_MAX_OUTPUT_TOKENS,
+                             "revision": spec["revision"], "tool_parser": spec["tool_parser"],
+                             "dtype": spec["dtype"], "reasoning_effort": spec.get("reasoning_effort"),
+                             "extra_body": spec.get("extra_body") or None,
+                             "vllm_version": os.environ.get("VLLM_VERSION"),
+                             "gpu": os.environ.get("GPU_NAME")}}
     if spec["backend"] == "openrouter":
         # openrouter - the pinned provider, the snapshot and the reasoning effort
         return {"model": name, "provider": "openrouter", "backend_model": spec["model"],
@@ -158,6 +200,12 @@ def get_chat_model(name: str, seed: int = 0) -> BaseChatModel:
                                f"is ollama running? build it with: {spec['build']}") from exc
     if spec["backend"] == "openrouter":
         return OpenRouterChat(**openrouter_kwargs(spec, seed), api_key=openrouter_key())
+    if spec["backend"] == "vllm":
+        # pin - without a revision the record could not say which weights answered
+        if not spec.get("revision"):
+            raise RuntimeError(f"'{name}' has no pinned revision; set MODELS['{name}']['revision'] "
+                               "to the hugging face commit the server loads")
+        return ChatOpenAI(**vllm_kwargs(spec, seed))
     raise ValueError(f"unsupported backend '{spec['backend']}' for '{name}'")
 
 # useful functions end

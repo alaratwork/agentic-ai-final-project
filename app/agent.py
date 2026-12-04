@@ -9,7 +9,9 @@
 # Reasoning: its own tool node, not langgraph's prebuilt one, so an injected 503 reaches
 #       the model word for word and every call is logged. one session per server for the
 #       whole episode, because the adapter's default starts a new server per call and
-#       would reset the fault schedule's call counter.
+#       would reset the fault schedule's call counter. with tool_order (fp4) it binds
+#       exactly those tools in that order, so the listing is the experiment's, not the
+#       order the servers happened to start in.
 
 # imports start
 from __future__ import annotations
@@ -160,11 +162,24 @@ def prefill_messages(call: dict, result: ToolMessage) -> list:
     return [request, result]
 
 
+def order_tools(tools: list[BaseTool], tool_order: Sequence[str] | None) -> list[BaseTool]:
+    # order - the tools to bind, in the listed order; a name no server serves is a
+    # harness error, never a quietly shorter list. None keeps the servers' own order
+    if tool_order is None:
+        return tools
+    by_name = {t.name: t for t in tools}
+    missing = [name for name in tool_order if name not in by_name]
+    if missing:
+        raise ValueError(f"the toolset lists tools no server serves: {missing}")
+    return [by_name[name] for name in tool_order]
+
+
 async def run_episode(model: BaseChatModel, connections: dict[str, dict],
                       messages: list[AnyMessage], step_cap: int = STEP_CAP,
-                      prefill: dict | None = None) -> dict:
+                      prefill: dict | None = None, tool_order: Sequence[str] | None = None) -> dict:
     """run one episode with fresh servers; connections maps server name -> stdio spec.
-    prefill is the already-failed first call {name, args, id} of a prefilled episode, else None."""
+    prefill is the already-failed first call {name, args, id} of a prefilled episode, else None.
+    tool_order lists the tools to bind, in order (fp4); None binds every served tool."""
     client = MultiServerMCPClient(connections)
     prefill_entry = None
     async with AsyncExitStack() as stack:
@@ -174,6 +189,7 @@ async def run_episode(model: BaseChatModel, connections: dict[str, dict],
         for name in connections:
             session = await stack.enter_async_context(client.session(name))
             tools += await load_mcp_tools(session)
+        tools = order_tools(tools, tool_order)
         if prefill:
             # prefill - the harness makes the flawed call through this session, so
             # the result is exactly a real failure; it joins the history as the

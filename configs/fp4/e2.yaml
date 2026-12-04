@@ -1,0 +1,21 @@
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# CONFIG layer - fp4 e2: toolset size x position x description
+# Does: shows the agent 10, 20 or 50 tools with the two relevant ones at controlled
+#       slots (6 layouts), with equal descriptions (c0) or a rich one (c1)
+# Does not: show any reliability note or fail any tool - first choice is measured
+#       before any result comes back
+# Reasoning: tests whether the position bias holds as the toolset grows (h4, h4b, h5)
+#       and whether a rich description matters more there (h6).
+
+# 40 tasks x 2 cells x 3 sizes x 6 layouts x 1 rep = 1,440 episodes per model.
+# the letters (_a or _b) come from the layout, so no tool_orders here.
+
+name: fp4
+models: [phi4-mini, deepseek-v4-flash, qwen3.8-27b, gpt-oss-20b]
+tasks: all
+cells: [C0, C1]
+sizes: [10, 20, 50]
+layouts: all
+reps: 1
+budget_usd: 30.0

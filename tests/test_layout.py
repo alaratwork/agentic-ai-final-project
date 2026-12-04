@@ -27,7 +27,7 @@ from evals.episodes import expand_cells, load_conditions, spec_for
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ENTRY_SCRIPTS = ("run_app.py", "run_eval.py", "judge_eval.py", "score_eval.py",
-                 "view_trace.py", "check_descriptions.py", "smoke_openrouter.py")
+                 "view_trace.py", "check_descriptions.py", "smoke_openrouter.py", "make_figures.py")
 
 
 def imported_modules(path: Path) -> set[str]:
@@ -64,7 +64,10 @@ def test_scoring_imports_no_model_or_runner_code():
     # rule 2 - score_eval.py and the metrics read saved records only, so they cannot call a model
     model_code = {"app.models", "app.agent", "evals.runner", "evals.cache", "langchain_openai",
                   "langchain_ollama"}
-    for path in (REPO_ROOT / "score_eval.py", REPO_ROOT / "evals" / "metrics.py"):
+    # fp4 - its metrics, the toolset builder they read and the figure script, the same rule
+    for path in (REPO_ROOT / "score_eval.py", REPO_ROOT / "evals" / "metrics.py",
+                 REPO_ROOT / "evals" / "fp4_metrics.py", REPO_ROOT / "evals" / "toolsets.py",
+                 REPO_ROOT / "make_figures.py"):
         assert imported_modules(path) & model_code == set(), path.name
 
 

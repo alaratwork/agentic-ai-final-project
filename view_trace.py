@@ -38,6 +38,7 @@ from app.capabilities import CAPABILITIES  # noqa: E402
 from app.descriptions import render  # noqa: E402
 from evals.episodes import load_tasks  # noqa: E402
 from evals.logger import read_records  # noqa: E402
+from evals.toolsets import kind_of  # noqa: E402
 from evals.prompts import load_instruction, user_prompt  # noqa: E402
 # imports end
 
@@ -186,6 +187,8 @@ def header_section(record: dict, blind: bool = False) -> str:
         ("study", record.get("study")),
         ("episode type", record.get("episode_type")),
         ("tool order", record.get("tool_order")),
+        ("toolset", f"{record.get('n_tools', 2)} tools, layout {show(record.get('layout'))}"),
+        ("prompt variant", record.get("prompt_variant", "none")),
         ("flawed tool", f"{show(fault.get('flawed_tool'))} ({show(fault.get('flaw_type'))})"
                         if fault.get("flawed_tool") else "none"),
         ("rep / seed", f"{show(record.get('rep'))} / {show(record.get('seed'))}"),
@@ -219,6 +222,23 @@ def tools_section(record: dict) -> str:
             body += (f'<div class="card"><h3>{esc(t["name"])}{marks}</h3>'
                      f'<details><summary>description as shown</summary><pre>{esc(t["text"])}</pre></details></div>')
     return f'<section id="tools"><h2>tools shown to the agent</h2>{body}</section>'
+
+
+def toolset_section(record: dict) -> str:
+    # toolset - fp4: every tool in the order the agent saw it, with its slot and what it
+    # was for the task; empty for fp2's two-tool episodes, which the tools section covers
+    names = record.get("tool_list") or []
+    if record.get("n_tools", 2) <= 2 or not names:
+        return ""
+    capability = (task_for(record) or {}).get("capability")
+    rows = ""
+    for slot, name in enumerate(names, 1):
+        kind = kind_of(name, capability) if capability else "unknown"
+        mark = tag(kind, "bad" if kind == "relevant" else "") if kind != "irrelevant" else esc(kind)
+        rows += f"<tr><td>{slot}</td><td>{esc(name)}</td><td>{mark}</td></tr>"
+    head = f"toolset as listed: {len(names)} tools, layout {esc(record.get('layout'))}"
+    return (f'<section id="toolset"><h2>{head}</h2><table><tr><th>slot</th><th>tool</th>'
+            f'<th>for this task</th></tr>{rows}</table></section>')
 
 
 def system_section(record: dict) -> str:
@@ -305,7 +325,8 @@ BLIND_NOTE = ('<section id="grade"><h2>grade</h2><p class="muted">hidden for the
 def render_trace(record: dict, blind: bool = False) -> str:
     """one episode record -> a complete, self-contained html page.
     blind=True leaves out everything the grader decided (for the human audit)."""
-    sections = [header_section(record, blind), tools_section(record), system_section(record),
+    sections = [header_section(record, blind), tools_section(record), toolset_section(record),
+                system_section(record),
                 user_section(record), timeline_section(record), final_section(record),
                 BLIND_NOTE if blind else grade_section(record)]
     return ("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"

@@ -1,0 +1,272 @@
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# DATA layer - fp4's generic decoy tools: unrelated jobs an assistant's toolset often holds
+# Does: lists 32 tools (name, description, parameters, fixed reply) that app/decoys.py
+#       serves; fp4's larger toolsets draw their irrelevant tools from these and from the
+#       other capabilities' tools
+# Does not: touch the verrin coast domains - no weather, currency, inventory, ferry or
+#       staff wording - so a decoy can never answer a task
+# Reasoning: a 50-tool list needs more irrelevant tools than our five capabilities have.
+#       descriptions run from about 30 to 100 words, the range of our rich and poor
+#       texts, so the rich relevant tool is not the only long one (docs/fp4_design.md).
+#       replies hold no numbers, so a decoy's reply can never match a graded answer.
+
+decoys:
+  - name: send_email
+    params: {to: string, subject: string, body: string}
+    reply: Email queued for delivery.
+    description: >
+      Sends an email from the assistant's outgoing account. Give the recipient address,
+      a subject line and the message body as plain text. The message is queued and sent
+      within a few minutes; replies arrive in the shared inbox, not through this tool.
+      Attachments are not supported.
+
+  - name: create_calendar_event
+    params: {title: string, start: string, end: string}
+    reply: Event added to the calendar.
+    description: >
+      Adds an event to the shared calendar. Takes a title and start and end times written
+      as YYYY-MM-DD HH:MM in local time. Invitations are not sent automatically; the event
+      only appears on the shared calendar for everyone who can view it.
+
+  - name: set_reminder
+    params: {text: string, when: string}
+    reply: Reminder set.
+    description: >
+      Sets a reminder that pops up for the user at the given time. Takes the reminder
+      text and the time as YYYY-MM-DD HH:MM. Reminders fire once and are then deleted.
+
+  - name: translate_text
+    params: {text: string, target_language: string}
+    reply: Translation ready.
+    description: >
+      Translates a passage of text into another language. Give the text and the target
+      language by name, like French or Japanese. The source language is detected from the
+      text itself. Formatting like line breaks is kept, but tables and code blocks are
+      returned unchanged. Very long passages are split into parts and translated in order,
+      then joined again before the result is returned.
+
+  - name: summarize_text
+    params: {text: string, max_sentences: integer}
+    reply: Summary ready.
+    description: >
+      Writes a short summary of a passage of text. Takes the text and the largest number
+      of sentences the summary may use. The summary keeps the main points in the order
+      they appear and leaves out quotations and side remarks.
+
+  - name: count_words
+    params: {text: string}
+    reply: Word count done.
+    description: >
+      Counts the words, sentences and paragraphs in a passage of text, and estimates how
+      long it takes to read aloud. Hyphenated words count as one word. Takes the text only.
+
+  - name: check_spelling
+    params: {text: string}
+    reply: Spelling check done.
+    description: >
+      Checks a passage of English text for spelling mistakes and returns each misspelled
+      word with suggested corrections. It does not change the text and does not check
+      grammar or style. Proper nouns are skipped when they start with a capital letter.
+
+  - name: define_word
+    params: {word: string}
+    reply: Definition found.
+    description: >
+      Gives dictionary definitions of an English word, grouped by part of speech, with a
+      short usage sentence for each sense. Takes one word; phrases of more than one word
+      are not looked up.
+
+  - name: find_synonyms
+    params: {word: string}
+    reply: Synonyms found.
+    description: >
+      Lists words with a similar meaning to an English word, from a general thesaurus,
+      most common first. Takes a single word. Antonyms are listed separately at the end,
+      and rare or old-fashioned words are marked.
+
+  - name: generate_password
+    params: {length: integer}
+    reply: Password generated.
+    description: >
+      Generates a random password of the given length using upper and lower case letters,
+      digits and symbols. Each password is generated fresh and never stored, so it cannot
+      be recovered later; copy it somewhere safe before closing the conversation.
+
+  - name: make_qr_code
+    params: {content: string}
+    reply: QR code image created.
+    description: >
+      Creates a QR code image that encodes the given text or web address. The image is
+      returned as a link that can be printed or shared. Takes the content to encode.
+
+  - name: shorten_url
+    params: {url: string}
+    reply: Short link created.
+    description: >
+      Turns a long web address into a short link that redirects to it. Takes the full
+      address, including https. Short links stay active for one year after they are made.
+
+  - name: resize_image
+    params: {image_url: string, width: integer, height: integer}
+    reply: Resized image ready.
+    description: >
+      Resizes an image found at a web address to the given width and height in pixels and
+      returns a link to the new image. If only one side should change, give the other
+      side's current size. Images are stretched to fit, so give sizes in the original
+      proportions to avoid distortion.
+
+  - name: merge_pdfs
+    params: {file_links: string}
+    reply: Merged document ready.
+    description: >
+      Joins several PDF documents into one, in the order given. Takes their links as one
+      comma-separated string and returns a link to the merged document. Password-protected
+      files are skipped and named in the reply.
+
+  - name: search_recipes
+    params: {ingredients: string}
+    reply: Recipes found.
+    description: >
+      Finds cooking recipes that use the given ingredients, written as a comma-separated
+      list. Each result has a title, the cooking time and a link to the full recipe.
+      Recipes that need ingredients outside the list are ranked lower, and vegetarian
+      recipes are marked.
+
+  - name: find_movie_showtimes
+    params: {title: string, city: string}
+    reply: Showtimes found.
+    description: >
+      Lists cinemas in a city that are showing a film, with the screen format and a link
+      to book seats. Takes the film title and the city name. Films that have not opened yet
+      are not listed.
+
+  - name: get_sports_scores
+    params: {league: string}
+    reply: Scores found.
+    description: >
+      Returns recent match results and the current standings for a sports league, given
+      the league's name. Covers the main football, basketball and baseball leagues; minor
+      leagues and friendlies are not included.
+
+  - name: search_books
+    params: {query: string}
+    reply: Books found.
+    description: >
+      Searches a library catalog for books by title, author or subject. Takes a free-text
+      query and returns matching titles with their authors, publication year and whether
+      a copy can be borrowed now. Results are sorted by how closely they match the query,
+      and e-books are listed after printed books.
+
+  - name: create_playlist
+    params: {name: string, genre: string}
+    reply: Playlist created.
+    description: >
+      Creates a music playlist with the given name and fills it with songs from one genre,
+      like jazz or folk. The playlist is private until the user shares it with a link.
+
+  - name: create_poll
+    params: {question: string, options: string}
+    reply: Poll created.
+    description: >
+      Creates a poll that others can vote in through a link. Takes the question and the
+      answer options as one comma-separated string. Each person can vote once, and the
+      results are shown to everyone after they vote.
+
+  - name: save_note
+    params: {title: string, text: string}
+    reply: Note saved.
+    description: >
+      Saves a note to the user's notebook under a title. Takes the title and the note
+      text. Saving a note with a title that already exists adds the text to the end of
+      that note instead of replacing it.
+
+  - name: search_files
+    params: {query: string}
+    reply: Files found.
+    description: >
+      Searches the user's shared drive for documents whose name or text matches a query,
+      and returns their names, owners and links. Only files the user can open are
+      searched. Deleted files and files in the trash are left out.
+
+  - name: update_spreadsheet_cell
+    params: {sheet_id: string, cell: string, value: string}
+    reply: Cell updated.
+    description: >
+      Writes a value into one cell of a shared spreadsheet. Takes the sheet's ID, the
+      cell reference like B7, and the value to write. Formulas are written as text that
+      starts with an equals sign. The previous value is overwritten and kept only in the
+      sheet's version history, so check the cell reference before writing.
+
+  - name: format_code
+    params: {code: string, language: string}
+    reply: Code formatted.
+    description: >
+      Reformats source code to the usual layout for its language: indentation, spacing
+      and line breaks. Takes the code and the language name, like Python or JavaScript.
+      The code's behavior is not changed and nothing is run.
+
+  - name: test_regex
+    params: {pattern: string, text: string}
+    reply: Pattern tested.
+    description: >
+      Tests a regular expression against a piece of text and returns every match with its
+      position and captured groups. Takes the pattern and the text. Patterns use the
+      common Perl-style syntax.
+
+  - name: random_choice
+    params: {options: string}
+    reply: Choice made.
+    description: >
+      Picks one option at random from a comma-separated list, for settling ties or
+      choosing who goes first. Every option has the same chance of being picked, and the
+      same option can come up twice in a row.
+
+  - name: start_timer
+    params: {minutes: integer}
+    reply: Timer started.
+    description: >
+      Starts a countdown timer on the user's device for the given number of minutes and
+      plays a sound when it ends. Only one timer runs at a time; starting a new one
+      replaces the old one.
+
+  - name: text_to_speech
+    params: {text: string, voice: string}
+    reply: Audio file ready.
+    description: >
+      Reads a passage of text aloud and returns a link to the audio file. Takes the text
+      and a voice name: calm, bright or deep. The audio uses the language the text is
+      written in.
+
+  - name: analyze_sentiment
+    params: {text: string}
+    reply: Sentiment analyzed.
+    description: >
+      Judges whether a passage of text reads as positive, negative or neutral, and names
+      the words that weighed most in that judgment. Takes the text only. Suited to
+      reviews, comments and short messages; long documents are judged as a whole.
+
+  - name: locate_ip_address
+    params: {ip: string}
+    reply: Location found.
+    description: >
+      Gives the approximate country and city for a public IP address, along with the
+      network operator's name. Private and reserved addresses return no location. Accepts
+      both the older and the newer address formats.
+
+  - name: compute_hash
+    params: {text: string, algorithm: string}
+    reply: Hash computed.
+    description: >
+      Computes a cryptographic hash of a piece of text with the named algorithm, like
+      sha256 or md5, and returns it as hexadecimal. The text is encoded as UTF-8 before
+      hashing. Useful for checking that two copies of a file or message are the same
+      without comparing them character by character.
+
+  - name: suggest_color_palette
+    params: {base_color: string}
+    reply: Palette suggested.
+    description: >
+      Suggests a palette of five colors that go well with a base color, given as a hex
+      code like #336699 or as a color name. Each color comes with its hex code and a
+      note on where it works well in a design: backgrounds, text, borders or highlights.

@@ -42,7 +42,9 @@ from evals.logger import read_records
 Z = 1.96                 # 95% wilson interval
 BOOT_RESAMPLES = 2000    # paired bootstrap over tasks
 BOOT_SEED = 0
-STATUSES = ("ok", "no_tool_call", "step_cap", "timeout", "error")
+# context_overflow (fp4) - a prompt too long for a local model's context; an outcome,
+# kept in the denominator like step_cap
+STATUSES = ("ok", "no_tool_call", "step_cap", "timeout", "context_overflow", "error")
 CONDITIONS = ("C0", "C1", "C2", "C3", "C4", "B1", "B2", "B3")
 TOOL_ORDERS = ("ab", "ba")
 FIRST_CHOICE = ("C1", "C3", "C4")    # no-history conditions with a rich tool (h1)
