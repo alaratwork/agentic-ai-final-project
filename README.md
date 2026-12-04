@@ -147,6 +147,8 @@ and B3. Every cell runs in both tool orders (`--order ab` or `ba`).
 
 - [`docs/experiment.md`](docs/experiment.md): the pipeline, run options, every metric, the
   grader audit, the record format, and the exact models and settings
+- [`docs/fp4_design.md`](docs/fp4_design.md): the FP4 design, fixed before its runs:
+  experiments, toolset layouts, hypotheses H4 to H8, analysis and budget
 - [`docs/capability_design.md`](docs/capability_design.md): the five tools and the task set
 - [`docs/progress.md`](docs/progress.md): build log and every design decision
 

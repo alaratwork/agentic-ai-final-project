@@ -17,8 +17,9 @@ options, metrics, the grader audit, the record format and the model settings. Ch
 FP2 and every implementation decision are logged in [progress.md](progress.md).
 
 The five lookup services are set in a fictional region, the "Verrin Coast". The README's three
-questions are RQ1 (first choice), RQ2 (recovery) and RQ3 (evidence); RQ4 (task type) is
-planned for FP4.
+questions are RQ1 (first choice), RQ2 (recovery) and RQ3 (evidence). The FP4 study (larger
+toolsets, controlled positions, a warning condition, more models) is defined in
+[fp4_design.md](fp4_design.md); RQ4 (task type) moved to future work.
 
 ## How it works
 

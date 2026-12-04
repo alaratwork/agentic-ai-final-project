@@ -392,3 +392,23 @@ Before the paid half we reviewed every file. All of these are fixed:
 ## FP2 report taken out of the repository (2026-11-30)
 - `docs/reference/FP2_Group9_Tokens.pdf` is no longer tracked; the FP2 report was submitted on
   its own, and no tracked file linked to it.
+
+## FP4 design after the FP3 feedback (2026-12-04)
+- The FP3 feedback asked us to study the position bias instead of strengthening the
+  description manipulation: larger toolsets (2, 10, 20, 50) with irrelevant and overlapping
+  tools, controlled positions, a warning that tools can be wrong, and more open-weight models
+  on the course GPU allocation (NCSA Delta and DeltaAI).
+- We wrote the FP4 design in `docs/fp4_design.md` before running any FP4 episode: experiments
+  E0 to E4 (3,920 episodes per model), three optional extensions, new hypotheses H4 to H8,
+  the measures, the analysis and the budget.
+- Changes to the FP3 plan:
+  - RQ4 (multi-step and parallel tasks) moves to future work;
+  - no rich-template revision;
+  - 40 tasks x 1 rep instead of 15 x 3;
+  - no Kaplan-Meier;
+  - a 100-episode audit instead of 10%.
+- We found a confound in the FP2 design while planning. Tools are always listed a then b, so
+  in every pilot episode the first-listed tool was also the one named `_a`. The FP4 layouts
+  assign the letter independently of the slot, and H4b tests which one drives the choice.
+- phi-4-mini's context window goes to 16,384 tokens for FP4, since a 50-tool list does not
+  fit in 8,192.
