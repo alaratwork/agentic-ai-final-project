@@ -1,0 +1,22 @@
+# Alara Hakki - agentic ai
+# final project: judging a tool by its cover
+# CONFIG layer - fp4 tool-call check for each vllm model, run before its full job; not data
+# Does: runs six episodes per model - three tasks, each with the pair alone and with 50 tools
+#       (relevant tools first and last) - into results/fp4-smoke
+# Does not: count toward fp4's results; its folder is git-ignored
+# Reasoning: docs/fp4_design.md picks each new model only if it makes real tool calls in our
+#       format. a model passes when all six episodes end without an error, every one makes a
+#       tool call (no no_tool_call), and the replies end with a FINAL line. a parser or
+#       template problem shows up here in minutes instead of after a 6-hour job.
+#   sbatch ... --export=ALL,MODEL=<model>,WORK=<work>,CONFIGS=configs/fp4/smoke.yaml configs/delta/vllm_job.sbatch
+
+# 3 tasks x 1 cell x (1 order at size 2 + 1 layout at size 50) = 6 episodes per model.
+
+name: fp4-smoke
+models: [qwen3-8b, gpt-oss-120b, mistral-small-3.2]
+tasks: [fc-01, st-01, fe-01]
+cells: [C0]
+sizes: [2, 50]
+tool_orders: [ab]
+layouts: [FL]
+reps: 1

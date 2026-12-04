@@ -3,7 +3,8 @@
 # CONFIG layer - files git never tracks
 # Does: keeps secrets (.env), the local venv, python caches and the response cache out
 # Does not: ignore results/ - saved run records are part of the repo on purpose, apart
-#       from results/fp4-dev/, a development check (configs/fp4/dev.yaml) that is not data
+#       from results/fp4-dev/ and results/fp4-smoke/, development checks (configs/fp4/dev.yaml
+#       and smoke.yaml) that are not data
 # Reasoning: the response cache is large and rebuilt by any replay, and an api key must
 #       never reach a public repo.
 
@@ -15,3 +16,4 @@ __pycache__/
 .pytest_cache/
 cache/
 results/fp4-dev/
+results/fp4-smoke/

@@ -214,13 +214,15 @@ def test_a_runaway_episode_is_logged_as_timeout_not_retried(tmp_path):
 
 
 def test_a_request_that_never_replies_is_an_error(tmp_path):
-    # not one model reply came back: a stuck request, not model behavior
+    # not one model reply came back: a stuck request, not model behavior. the limit is 5 s,
+    # not less: starting the tool server takes about 1 s on a busy machine, and the limit
+    # must run out during the model's 30 s hang, not during that start-up (2026-12-04)
     from evals.cache import ResponseCache
     from evals.episodes import spec_for
     from evals.runner import run_spec
     from tests.fakes import SlowModel
-    record = run_spec(spec_for("fc-01", "C0"), model=SlowModel(), store=ResponseCache(tmp_path), timeout=0.5)
-    assert record["status"] == "error" and "no model reply within 0.5 s" in record["error"]
+    record = run_spec(spec_for("fc-01", "C0"), model=SlowModel(), store=ResponseCache(tmp_path), timeout=5)
+    assert record["status"] == "error" and "no model reply within 5 s" in record["error"]
     assert record["cache_hits"] + record["cache_misses"] == 0
     assert rx.retryable(record)
 

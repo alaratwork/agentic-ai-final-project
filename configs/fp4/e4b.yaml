@@ -9,7 +9,8 @@
 # 40 tasks x 1 cell x 2 layouts x 2 prompt variants x 1 rep = 160 episodes per model.
 
 name: fp4
-models: [phi4-mini, deepseek-v4-flash, qwen3.8-27b, gpt-oss-20b]
+models: [phi4-mini, deepseek-v4-flash, qwen3.8-27b, gpt-oss-20b,
+         qwen3-8b, gpt-oss-120b, mistral-small-3.2]
 tasks: all
 cells: [C2-silent-prefilled]
 sizes: [20]

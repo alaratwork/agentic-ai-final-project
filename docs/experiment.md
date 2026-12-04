@@ -193,13 +193,15 @@ record says. A small sample is in `results/sample/`.
 | `deepseek-v4-flash` | OpenRouter | `deepseek/deepseek-v4-flash` (`-20260423`) | DeepInfra fp8 | no reasoning parameter |
 | `qwen3.8-27b` | OpenRouter | `qwen/qwen3.8-27b` (`-20260814`) | DeepInfra fp8 | reasoning effort low |
 | `gpt-oss-20b` | OpenRouter | `openai/gpt-oss-20b` | DeepInfra bf16 | reasoning effort low |
-| `qwen3-8b` | vLLM on NCSA Delta (FP4) | `Qwen/Qwen3-8B` (revision pinned before the run) | own GPU, bf16 | thinking off; hermes tool parser |
-| `gpt-oss-120b` | vLLM on NCSA Delta (FP4) | `openai/gpt-oss-120b` (revision pinned before the run) | own GPU | reasoning effort low; openai tool parser |
+| `qwen3-8b` | vLLM on NCSA Delta (FP4) | `Qwen/Qwen3-8B` (`b968826d`) | own GPU, bf16 | thinking off; hermes tool parser |
+| `gpt-oss-120b` | vLLM on NCSA DeltaAI (FP4) | `openai/gpt-oss-120b` (`b5c939de`) | own GPU | reasoning effort low; openai tool parser, gpt-oss reasoning parser |
+| `mistral-small-3.2` | vLLM on NCSA DeltaAI (FP4) | `mistralai/Mistral-Small-3.2-24B-Instruct-2506` (`95a6d26c`) | own GPU, bf16 | mistral tool parser and formats; images off |
 
 All models: temperature 0.5, top_p 1.0, the episode's seed (derived from its id), step cap 10,
 300 s per episode. Output cap: 1,024 tokens (phi-4-mini), 4,096 (OpenRouter and vLLM, reasoning
 included). phi-4-mini's context window is 16,384 tokens from FP4 on (8,192 in the pilot). vLLM
-records log the revision, tool parser, data type, vLLM version and GPU name. OpenRouter requests pin one provider:
+records log the revision, tool parser, extra serve flags, data type, vLLM version (0.34.0) and
+GPU name. Mistral suggests temperature 0.15 for its model; we keep FP2's 0.5 for every model. OpenRouter requests pin one provider:
 `provider: {order: [<one>], allow_fallbacks: false, require_parameters: true}`.
 
 ## FP4: larger toolsets
@@ -245,6 +247,7 @@ configs/            dev.yaml, pilot.yaml, smoke.yaml, fp4/ (e0 to e4b, dev), del
                     check_descriptions, smoke_openrouter, make_figures
 tests/              pytest tests (offline); test_layout.py checks the W10b rules
 results/            dev/ and pilot/ runs, sample/ records
-docs/               fp4_design.md, progress.md (build log and every change since FP2), capability_design.md,
+docs/               fp4_design.md, architecture_fp4.svg (with .pdf and .png: the FP4 diagram),
+                    progress.md (build log and every change since FP2), capability_design.md,
                     architecture.jpeg, reference/
 ```

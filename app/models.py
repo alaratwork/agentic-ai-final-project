@@ -58,10 +58,15 @@ MAX_RETRIES = 3
 # phi4-mini's context went from 8192 to 16384 tokens for fp4 (2026-12-04), as headroom:
 # a 50-tool prompt measured about 4,300 tokens per call, and ollama cuts a prompt that does
 # not fit without an error (runner.overflowed detects that).
-# vllm models (fp4): the hugging face id, a revision pinned before any run (a run is
-# refused without one), the tool-call parser vllm needs for the model's format, and
-# extra request fields. qwen3-8b runs with thinking off and gpt-oss-120b at low
-# reasoning effort, as gpt-oss-20b; both choices are checked in the tool-call smoke test.
+# vllm models (fp4): the hugging face id, the revision (commit) the server loads (a run is
+# refused without one), the tool-call parser vllm needs for the model's format, extra
+# request fields, and extra `vllm serve` flags (serve_args) from vllm's own serving notes.
+# revisions pinned on 2026-12-04; all three are apache-2.0 and need no access request.
+# qwen3-8b runs with thinking off and gpt-oss-120b at low reasoning effort, as gpt-oss-20b.
+# mistral-small-3.2 is the third model from another family (gemma and llama need a manual
+# access approval); mistral suggests temperature 0.15, but fp2 fixes 0.5 for every model.
+# images are switched off since no task uses them. all three choices are checked in the
+# tool-call smoke test before a full run.
 MODELS = {
     "phi4-mini": {"backend": "ollama", "model": "phi4-mini-tools:latest", "num_ctx": 16384,
                   "build": "ollama create phi4-mini-tools -f configs/ollama/phi4-mini-tools.Modelfile"},
@@ -74,12 +79,22 @@ MODELS = {
     "gpt-oss-20b": {"backend": "openrouter", "model": "openai/gpt-oss-20b",
                     "snapshot": "openai/gpt-oss-20b",
                     "provider": "deepinfra/bf16", "reasoning_effort": "low"},
-    "qwen3-8b": {"backend": "vllm", "model": "Qwen/Qwen3-8B", "revision": None,
+    "qwen3-8b": {"backend": "vllm", "model": "Qwen/Qwen3-8B",
+                 "revision": "b968826d9c46dd6066d109eabc6255188de91218",
                  "tool_parser": "hermes", "dtype": "bfloat16", "reasoning_effort": None,
-                 "extra_body": {"chat_template_kwargs": {"enable_thinking": False}}},
-    "gpt-oss-120b": {"backend": "vllm", "model": "openai/gpt-oss-120b", "revision": None,
+                 "extra_body": {"chat_template_kwargs": {"enable_thinking": False}},
+                 "serve_args": []},
+    "gpt-oss-120b": {"backend": "vllm", "model": "openai/gpt-oss-120b",
+                     "revision": "b5c939de8f754692c1647ca79fbf85e8c1e70f8a",
                      "tool_parser": "openai", "dtype": "auto", "reasoning_effort": "low",
-                     "extra_body": {}},
+                     "extra_body": {}, "serve_args": ["--reasoning-parser", "openai_gptoss"]},
+    "mistral-small-3.2": {"backend": "vllm", "model": "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
+                          "revision": "95a6d26c4bfb886c58daf9d3f7332c857cb27b43",
+                          "tool_parser": "mistral", "dtype": "bfloat16", "reasoning_effort": None,
+                          "extra_body": {},
+                          "serve_args": ["--tokenizer-mode", "mistral", "--config-format", "mistral",
+                                         "--load-format", "mistral", "--limit-mm-per-prompt",
+                                         '{"image": 0}']},
 }
 
 
@@ -157,6 +172,7 @@ def model_info(name: str) -> dict:
                              "revision": spec["revision"], "tool_parser": spec["tool_parser"],
                              "dtype": spec["dtype"], "reasoning_effort": spec.get("reasoning_effort"),
                              "extra_body": spec.get("extra_body") or None,
+                             "serve_args": spec.get("serve_args") or None,
                              "vllm_version": os.environ.get("VLLM_VERSION"),
                              "gpu": os.environ.get("GPU_NAME")}}
     if spec["backend"] == "openrouter":

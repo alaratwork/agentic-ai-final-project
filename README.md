@@ -72,7 +72,7 @@ check_descriptions.py       check that both descriptions state every fact, with 
 smoke_openrouter.py         six cheap paid episodes to run before a paid experiment
 make_figures.py             FP4's figures (pdf and png) from the metrics csvs
 results/<run>/<model>/      episodes.jsonl and manifest.jsonl; results/<run>/metrics/ and audit/
-docs/                       experiment reference, capability design, build log
+docs/                       FP4 design and architecture diagram, experiment reference, capability design, build log
 ```
 
 ## Three rules behind this layout
@@ -150,12 +150,18 @@ python score_eval.py results/fp4                             # fp2 tables + fp4_
 python make_figures.py results/fp4                           # results/fp4/figures/*.pdf and *.png
 ```
 
-The open-weight models (`qwen3-8b`, `gpt-oss-120b`) run on NCSA Delta with vLLM. Once per
-account, run `configs/delta/setup_env.sh` on a login node to build the environments and download
-the weights at the revisions pinned in `app/models.py`. Then submit one job per model:
-`sbatch --account=<account> --export=ALL,MODEL=qwen3-8b,WORK=<work folder> configs/delta/vllm_job.sbatch`.
-A model with no pinned revision is refused, and every record logs the revision, the vLLM version
-and the GPU.
+The three open-weight models run on the course's GPU allocation with vLLM 0.34.0, one GPU each:
+`qwen3-8b` on Delta (`--partition=gpuA40x4`), and `gpt-oss-120b` and `mistral-small-3.2` on
+DeltaAI (`--partition=ghx4 --mem=96g`). Their Hugging Face revisions are pinned in `app/models.py`.
+
+1. On each system's login node, once: `WORK=<work folder> bash configs/delta/setup_env.sh`
+   (environments are built per CPU type; the weights are shared through `/work`).
+2. Tool-call check, six episodes per model:
+   `sbatch --account=<account> --partition=<partition> --export=ALL,MODEL=<model>,WORK=<work folder>,CONFIGS=configs/fp4/smoke.yaml configs/delta/vllm_job.sbatch`
+3. Full run: the same command without `CONFIGS`, which runs E0 to E4b.
+4. Copy `results/fp4/<model>/` back into this repository and score as above.
+
+Every record logs the revision, the tool parser, the vLLM version and the GPU.
 
 ## Conditions
 

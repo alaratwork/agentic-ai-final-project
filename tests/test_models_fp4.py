@@ -84,6 +84,7 @@ def test_server_address_comes_from_the_environment(monkeypatch):
 
 def test_vllm_model_without_a_pinned_revision_is_refused(monkeypatch):
     # pin - no revision, no run; with one, the model is built
+    monkeypatch.setitem(MODELS["qwen3-8b"], "revision", None)
     with pytest.raises(RuntimeError, match="no pinned revision"):
         get_chat_model("qwen3-8b")
     monkeypatch.setitem(MODELS["qwen3-8b"], "revision", "abc123")
@@ -127,3 +128,14 @@ def test_overlong_local_prompt_is_logged_as_context_overflow():
     assert run_spec(spec, model=ScriptedModel(), info=big)["status"] == "no_tool_call"
 
 # tests end
+
+
+def test_every_vllm_model_is_pinned_with_its_serve_flags():
+    # pinned - a 40-character commit per vllm model, and the flags vllm needs for its format
+    vllm = {name: spec for name, spec in MODELS.items() if spec["backend"] == "vllm"}
+    assert set(vllm) == {"qwen3-8b", "gpt-oss-120b", "mistral-small-3.2"}
+    assert all(len(spec["revision"]) == 40 for spec in vllm.values())
+    assert "--reasoning-parser" in vllm["gpt-oss-120b"]["serve_args"]
+    assert vllm["mistral-small-3.2"]["serve_args"][:2] == ["--tokenizer-mode", "mistral"]
+    assert model_info("mistral-small-3.2")["settings"]["serve_args"] == vllm["mistral-small-3.2"]["serve_args"]
+

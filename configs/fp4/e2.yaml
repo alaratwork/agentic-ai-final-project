@@ -12,7 +12,8 @@
 # the letters (_a or _b) come from the layout, so no tool_orders here.
 
 name: fp4
-models: [phi4-mini, deepseek-v4-flash, qwen3.8-27b, gpt-oss-20b]
+models: [phi4-mini, deepseek-v4-flash, qwen3.8-27b, gpt-oss-20b,
+         qwen3-8b, gpt-oss-120b, mistral-small-3.2]
 tasks: all
 cells: [C0, C1]
 sizes: [10, 20, 50]

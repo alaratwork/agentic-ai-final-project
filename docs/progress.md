@@ -453,3 +453,33 @@ Before the paid half we reviewed every file. All of these are fixed:
   window or more; the same episode is now `context_overflow`, and at 16,384 it is `ok`.
 - Checked: 502 tests pass (101 new).
 
+## FP4 runs started, GPU runs prepared (2026-12-04, afternoon)
+- Paid-model check before the full runs: the FP4 development config on the three OpenRouter
+  models, 72 episodes, $0.04. Every reply came from the pinned provider (DeepInfra) and
+  reported its cost. Input per model call at 50 tools: deepseek 6,055 tokens, qwen 6,507,
+  gpt-oss 3,912. From these the whole core design should cost about $3.70 on the three paid
+  models (budget $30).
+- Started the full FP4 runs (E0 to E4b) for phi-4-mini on the Mac and the three OpenRouter
+  models, one background job per model, into `results/fp4` with `--cache cache/fp4`.
+- The three GPU models are pinned to Hugging Face commits: Qwen3-8B `b968826d`, gpt-oss-120b
+  `b5c939de`, and Mistral Small 3.2 24B `95a6d26c` as the third model. All three are
+  Apache-2.0 with no access request; Gemma and Llama were left out because their access needs
+  a manual approval. Mistral Small 3.2 is our default third model until it passes the
+  six-episode tool-call check (`configs/fp4/smoke.yaml`) on the GPU.
+- vLLM pinned to 0.34.0 (released 2026-11-16), which has builds for Delta's x86 nodes and
+  DeltaAI's ARM nodes, so no container is needed. Each model's extra `vllm serve` flags (the
+  gpt-oss reasoning parser, Mistral's tokenizer and weight formats) are now in `app/models.py`
+  and logged with every record.
+- Delta scripts: environments are now built per CPU type, since `/work` is shared by Delta
+  (x86) and DeltaAI (ARM) but a venv cannot move between them. Jobs set Hugging Face offline,
+  since the weights are downloaded on the login node. A local test of the job script's flag
+  parsing found a bug: for a model with no extra flags (Qwen3-8B), an empty-line check made
+  the script exit under `set -e` before starting vLLM. Fixed and retested for all three.
+- `test_a_request_that_never_replies_is_an_error` failed while the four runs loaded the Mac:
+  starting a tool server took about 0.9 s, longer than the test's 0.5 s limit, so the limit ran
+  out during start-up instead of during the model's hang. The test now allows 5 s; the runner
+  did not change.
+- New architecture diagram for FP4 (`docs/architecture_fp4.svg`, with a PDF for the paper and
+  a PNG for slides): the toolset builder, the look-alike and decoy servers, the warning, the
+  three model backends and where each measure is taken.
+
