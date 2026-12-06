@@ -66,7 +66,10 @@ MAX_RETRIES = 3
 # mistral-small-3.2 is the third model from another family (gemma and llama need a manual
 # access approval); mistral suggests temperature 0.15, but fp2 fixes 0.5 for every model.
 # images are switched off since no task uses them. all three choices are checked in the
-# tool-call smoke test before a full run.
+# tool-call smoke test before a full run. weights_ignore names the files the server never
+# loads, so setup_env.sh skips them: gpt-oss-120b's repo holds three copies of its 65 gb
+# of weights (the one vllm loads, original/ and metal/), and mistral's two copies of its
+# 48 gb (vllm loads consolidated.safetensors with --load-format mistral). 130 gb instead of 308.
 MODELS = {
     "phi4-mini": {"backend": "ollama", "model": "phi4-mini-tools:latest", "num_ctx": 16384,
                   "build": "ollama create phi4-mini-tools -f configs/ollama/phi4-mini-tools.Modelfile"},
@@ -83,18 +86,20 @@ MODELS = {
                  "revision": "b968826d9c46dd6066d109eabc6255188de91218",
                  "tool_parser": "hermes", "dtype": "bfloat16", "reasoning_effort": None,
                  "extra_body": {"chat_template_kwargs": {"enable_thinking": False}},
-                 "serve_args": []},
+                 "serve_args": [], "weights_ignore": []},
     "gpt-oss-120b": {"backend": "vllm", "model": "openai/gpt-oss-120b",
                      "revision": "b5c939de8f754692c1647ca79fbf85e8c1e70f8a",
                      "tool_parser": "openai", "dtype": "auto", "reasoning_effort": "low",
-                     "extra_body": {}, "serve_args": ["--reasoning-parser", "openai_gptoss"]},
+                     "extra_body": {}, "serve_args": ["--reasoning-parser", "openai_gptoss"],
+                     "weights_ignore": ["original/*", "metal/*"]},
     "mistral-small-3.2": {"backend": "vllm", "model": "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
                           "revision": "95a6d26c4bfb886c58daf9d3f7332c857cb27b43",
                           "tool_parser": "mistral", "dtype": "bfloat16", "reasoning_effort": None,
                           "extra_body": {},
                           "serve_args": ["--tokenizer-mode", "mistral", "--config-format", "mistral",
                                          "--load-format", "mistral", "--limit-mm-per-prompt",
-                                         '{"image": 0}']},
+                                         '{"image": 0}'],
+                          "weights_ignore": ["model-*.safetensors", "model.safetensors.index.json"]},
 }
 
 

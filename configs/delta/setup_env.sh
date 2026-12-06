@@ -16,13 +16,17 @@
 #   module avail python        a python 3.11 to 3.13 (vllm 0.34.0 needs >= 3.11)
 #   quota, accounts            the project's /work path and slurm account
 #
-#   WORK=/work/hdd/<project>/$USER/fp4 bash configs/delta/setup_env.sh
+#   WORK=/work/nvme/<project>/$USER/fp4 bash configs/delta/setup_env.sh
+#   (use /work/nvme: python environments are thousands of small files, and on /work/hdd
+#   writing 2,000 small files took 67 s against 1.7 s on nvme, measured 2026-12-06.
+#   on the second system add WEIGHTS=0: the weights are shared through /work.)
 
 set -euo pipefail
 WORK=${WORK:?set WORK to a folder in the project /work space}
 # vllm - 0.34.0 (2026-11-16) has x86_64 and aarch64 wheels, so no container is needed
 VLLM_PIN=${VLLM_PIN:-0.34.0}
 PYTHON=${PYTHON:-python3.12}
+WEIGHTS=${WEIGHTS:-1}
 ARCH=$(uname -m)
 mkdir -p "$WORK"
 
@@ -34,18 +38,23 @@ mkdir -p "$WORK"
 "$PYTHON" -m venv "$WORK/vllm-venv-$ARCH"
 "$WORK/vllm-venv-$ARCH/bin/pip" install -q "vllm==$VLLM_PIN" huggingface_hub
 
-# weights - every vllm model in app/models.py, at its pinned revision (skipped if present)
+# weights - every vllm model in app/models.py at its pinned revision, without the copies
+# the server never loads (weights_ignore); files already present are skipped
 export HF_HOME="$WORK/hf"
-PINNED=$("$WORK/harness-venv-$ARCH/bin/python" -c "
+if [ "$WEIGHTS" = "1" ]; then
+    PINNED=$("$WORK/harness-venv-$ARCH/bin/python" -c "
+import json
 from app.models import MODELS
 for name, spec in MODELS.items():
     if spec['backend'] == 'vllm':
         if not spec['revision']:
             raise SystemExit('pin a revision for ' + name + ' in app/models.py first')
-        print(spec['model'], spec['revision'])")
-while read -r hf_id revision; do
-    "$WORK/vllm-venv-$ARCH/bin/python" -c "from huggingface_hub import snapshot_download
-snapshot_download(repo_id='$hf_id', revision='$revision')"
-    echo "downloaded $hf_id at $revision"
-done <<< "$PINNED"
+        print(spec['model'], spec['revision'], json.dumps(spec.get('weights_ignore') or []))")
+    while read -r hf_id revision ignore; do
+        "$WORK/vllm-venv-$ARCH/bin/python" -c "import json
+from huggingface_hub import snapshot_download
+snapshot_download(repo_id='$hf_id', revision='$revision', ignore_patterns=json.loads('$ignore') or None)"
+        echo "downloaded $hf_id at $revision"
+    done <<< "$PINNED"
+fi
 echo "ready on $ARCH: $WORK/harness-venv-$ARCH, $WORK/vllm-venv-$ARCH, weights in $HF_HOME"
