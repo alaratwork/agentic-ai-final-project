@@ -483,3 +483,17 @@ Before the paid half we reviewed every file. All of these are fixed:
   a PNG for slides): the toolset builder, the look-alike and decoy servers, the warning, the
   three model backends and where each measure is taken.
 
+
+## Budget guard: vLLM replies are free (2026-12-11)
+- The first full Qwen3-8B run on Delta (job 25182266) stopped after 16 of 3,920 episodes.
+  vLLM and the GPU worked (all 16 correct); our budget guard stopped it. It counted only
+  Ollama as free, so every vLLM reply looked like a paid reply with no reported cost, and
+  the guard stops a run when spend cannot be seen. The smoke check passed only because its
+  six episodes all started before the first one finished.
+- Fix: `evals/budget.py` now has `FREE_PROVIDERS = ("ollama", "vllm")`, used by
+  `message_cost` and by the cost field of a crashed episode's record (`evals/logger.py`).
+  New test: `test_vllm_replies_are_free_so_the_guard_never_stops_them`. 504 tests pass.
+- The guard counts every model's records in a run folder, so the old Qwen3-8B records
+  (16 in `results/fp4`, 6 in `results/fp4-smoke`, all with unknown cost) would still stop
+  every GPU run. We moved them out of the repository on the cluster and reran the 16
+  episodes, which replay from the response cache with the same replies.

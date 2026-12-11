@@ -17,6 +17,8 @@ import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+
+from evals.budget import FREE_PROVIDERS
 # imports end
 
 
@@ -99,8 +101,8 @@ def build_record(spec: dict, info: dict, result: dict | None, grade: dict | None
         "finish_reasons": result.get("finish_reasons") if result else None,
         "tokens_in": result["tokens_in"] if result else 0,
         "tokens_out": result["tokens_out"] if result else 0,
-        # cost - provider-reported cost of every reply (runner); local models are free
-        "cost": (result or {}).get("cost", 0.0 if info["provider"] == "ollama" else None),
+        # cost - provider-reported cost of every reply (runner); our own servers are free
+        "cost": (result or {}).get("cost", 0.0 if info["provider"] in FREE_PROVIDERS else None),
         "wall_time": round(wall_time, 3),
         "status": result["status"] if result and not error else "error",
         "error": error,

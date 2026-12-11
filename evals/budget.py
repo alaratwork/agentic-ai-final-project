@@ -25,12 +25,17 @@ from langchain_core.messages import AIMessage
 # imports end
 
 
+# free - providers we run ourselves: ollama on the laptop, vllm on the course gpu
+# allocation (fp4). their replies carry no cost field and cost us nothing per call
+FREE_PROVIDERS = ("ollama", "vllm")
+
+
 # useful functions start
 
 def message_cost(message: AIMessage, provider: str) -> float | None:
-    # cost - what the provider says this reply cost; local models are free.
+    # cost - what the provider says this reply cost; our own servers are free.
     # None means a paid provider reported no cost (phase 11 sets the field)
-    if provider == "ollama":
+    if provider in FREE_PROVIDERS:
         return 0.0
     usage = (message.response_metadata or {}).get("token_usage") or {}
     cost = usage.get("cost")

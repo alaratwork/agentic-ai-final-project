@@ -36,6 +36,18 @@ def test_local_replies_are_free_and_paid_ones_report_cost():
     assert message_cost(AIMessage(content="x"), "openrouter") is None
 
 
+def test_vllm_replies_are_free_so_the_guard_never_stops_them():
+    # vllm - the fp4 gpu models report no cost; they cost $0, not an unknown amount,
+    # so the record the runner builds from them never trips the guard
+    from evals.runner import cache_fields
+    assert message_cost(AIMessage(content="x"), "vllm") == 0.0
+    fields = cache_fields(None, {"messages": [AIMessage(content="x")] * 2}, "vllm")
+    assert fields["cost_new"] == 0.0 and fields["cost_unknown"] == 0
+    guard = BudgetGuard(30.0)
+    guard.add({"model": "qwen3-8b", **fields})
+    assert guard.stop_reason() is None
+
+
 def test_guard_stops_once_the_limit_is_reached():
     # limit - two $0.02 replies stay under a $0.05 cap, the third crosses it
     guard = BudgetGuard(0.05)
