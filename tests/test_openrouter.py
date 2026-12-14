@@ -35,7 +35,8 @@ from evals.runner import run_spec
 # tests start
 
 # paid - the three openrouter models (phi4-mini runs locally)
-PAID = ["deepseek-v4-flash", "qwen3.8-27b", "gpt-oss-20b"]
+PAID = ["deepseek-v4-flash", "qwen3.8-27b", "gpt-oss-20b",
+        "gpt-oss-120b", "mistral-small-3.2", "qwen3-14b"]   # fp4 fallback, 2026-12-13
 TASK = load_tasks()["fc-01"]
 CAP = CAPABILITIES["forecast"]()
 # right - fc-01's correct answer, from the clean lookup
@@ -92,7 +93,7 @@ def test_request_pins_one_provider_and_sends_the_fixed_settings(name):
     assert body["max_tokens"] == 4096 and "max_completion_tokens" not in body
     assert body["usage"] == {"include": True}
     effort = MODELS[name]["reasoning_effort"]
-    assert body.get("reasoning") == ({"effort": effort} if effort else None)
+    assert body.get("reasoning") == ({"effort": effort} if effort else MODELS[name].get("reasoning"))
 
 
 def test_qwen_reasoning_is_low_and_deepseek_sends_none():

@@ -47,7 +47,7 @@
 <text x="398" y="510" font-size="16" fill="#3d3c39">binds the listed tools,</text>
 <text x="398" y="534" font-size="16" fill="#3d3c39">in the listed order</text>
 <text x="398" y="558" font-size="16" fill="#6b6a65">model under test:</text>
-<text x="398" y="582" font-size="16" fill="#6b6a65">seven models, three backends</text>
+<text x="398" y="582" font-size="16" fill="#6b6a65">seven models, two backends</text>
 <text x="398" y="606" font-size="16" fill="#6b6a65">(below)</text>
 <rect x="760" y="470" width="190" height="132" rx="10" fill="#ffffff" stroke="#c4c2ba" stroke-width="1.6"/>
 <text x="778" y="500" font-size="19" font-weight="700" fill="#0b0b0b">MCP client</text>
@@ -79,8 +79,8 @@
 <text x="264" y="752" font-size="16" font-weight="700" fill="#3d3c39">OpenRouter, pinned provider</text>
 <text x="264" y="776" font-size="16" fill="#3d3c39">DeepSeek V4 Flash,</text>
 <text x="264" y="798" font-size="16" fill="#3d3c39">Qwen3.8-27B, gpt-oss-20b</text>
-<text x="590" y="752" font-size="16" font-weight="700" fill="#3d3c39">vLLM on Delta and DeltaAI GPUs</text>
-<text x="590" y="776" font-size="16" fill="#3d3c39">Qwen3-8B, gpt-oss-120b,</text>
+<text x="590" y="752" font-size="16" font-weight="700" fill="#3d3c39">OpenRouter, new in FP4</text>
+<text x="590" y="776" font-size="16" fill="#3d3c39">Qwen3-14B, gpt-oss-120b,</text>
 <text x="590" y="798" font-size="16" fill="#3d3c39">Mistral Small 3.2</text>
 <line x1="545" y1="698" x2="545" y2="674" stroke="#c4c2ba" stroke-width="1.8" marker-end="url(#head)"/>
 <rect x="40" y="894" width="560" height="92" rx="10" fill="#ffffff" stroke="#c4c2ba" stroke-width="1.6"/>

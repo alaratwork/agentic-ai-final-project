@@ -61,15 +61,11 @@ MAX_RETRIES = 3
 # vllm models (fp4): the hugging face id, the revision (commit) the server loads (a run is
 # refused without one), the tool-call parser vllm needs for the model's format, extra
 # request fields, and extra `vllm serve` flags (serve_args) from vllm's own serving notes.
-# revisions pinned on 2026-12-04; all three are apache-2.0 and need no access request.
-# qwen3-8b runs with thinking off and gpt-oss-120b at low reasoning effort, as gpt-oss-20b.
+# revision pinned on 2026-12-04 (apache-2.0, no access request); qwen3-8b runs with thinking
+# off. gpt-oss-120b and mistral-small-3.2 were vllm models too until 2026-12-13, when they
+# moved to openrouter (see below); their revisions and serve flags are in docs/progress.md.
 # mistral-small-3.2 is the third model from another family (gemma and llama need a manual
 # access approval); mistral suggests temperature 0.15, but fp2 fixes 0.5 for every model.
-# images are switched off since no task uses them. all three choices are checked in the
-# tool-call smoke test before a full run. weights_ignore names the files the server never
-# loads, so setup_env.sh skips them: gpt-oss-120b's repo holds three copies of its 65 gb
-# of weights (the one vllm loads, original/ and metal/), and mistral's two copies of its
-# 48 gb (vllm loads consolidated.safetensors with --load-format mistral). 130 gb instead of 308.
 MODELS = {
     "phi4-mini": {"backend": "ollama", "model": "phi4-mini-tools:latest", "num_ctx": 16384,
                   "build": "ollama create phi4-mini-tools -f configs/ollama/phi4-mini-tools.Modelfile"},
@@ -87,19 +83,21 @@ MODELS = {
                  "tool_parser": "hermes", "dtype": "bfloat16", "reasoning_effort": None,
                  "extra_body": {"chat_template_kwargs": {"enable_thinking": False}},
                  "serve_args": [], "weights_ignore": []},
-    "gpt-oss-120b": {"backend": "vllm", "model": "openai/gpt-oss-120b",
-                     "revision": "b5c939de8f754692c1647ca79fbf85e8c1e70f8a",
-                     "tool_parser": "openai", "dtype": "auto", "reasoning_effort": "low",
-                     "extra_body": {}, "serve_args": ["--reasoning-parser", "openai_gptoss"],
-                     "weights_ignore": ["original/*", "metal/*"]},
-    "mistral-small-3.2": {"backend": "vllm", "model": "mistralai/Mistral-Small-3.2-24B-Instruct-2506",
-                          "revision": "95a6d26c4bfb886c58daf9d3f7332c857cb27b43",
-                          "tool_parser": "mistral", "dtype": "bfloat16", "reasoning_effort": None,
-                          "extra_body": {},
-                          "serve_args": ["--tokenizer-mode", "mistral", "--config-format", "mistral",
-                                         "--load-format", "mistral", "--limit-mm-per-prompt",
-                                         '{"image": 0}'],
-                          "weights_ignore": ["model-*.safetensors", "model.safetensors.index.json"]},
+    # openrouter fallback (2026-12-13): the gpu login stopped working, so the other fp4
+    # models run on openrouter, pinned to deepinfra like the three above. gpt-oss-120b
+    # uses gpt-oss-20b's provider and effort. qwen3-8b has no openrouter provider, so
+    # qwen3-14b takes its place, with thinking off as qwen3-8b had ("reasoning" is sent
+    # as is). mistral's provider takes no reasoning field, so none is sent
+    "gpt-oss-120b": {"backend": "openrouter", "model": "openai/gpt-oss-120b",
+                     "snapshot": "openai/gpt-oss-120b",
+                     "provider": "deepinfra/bf16", "reasoning_effort": "low"},
+    "mistral-small-3.2": {"backend": "openrouter", "model": "mistralai/mistral-small-3.2-24b-instruct",
+                          "snapshot": "mistralai/mistral-small-3.2-24b-instruct-2506",
+                          "provider": "deepinfra/fp8", "reasoning_effort": None},
+    "qwen3-14b": {"backend": "openrouter", "model": "qwen/qwen3-14b",
+                  "snapshot": "qwen/qwen3-14b-04-28",
+                  "provider": "deepinfra/fp8", "reasoning_effort": None,
+                  "reasoning": {"enabled": False}},
 }
 
 
@@ -130,6 +128,8 @@ def openrouter_body(spec: dict) -> dict:
             "max_tokens": OPENROUTER_MAX_OUTPUT_TOKENS}
     if spec.get("reasoning_effort"):
         body["reasoning"] = {"effort": spec["reasoning_effort"]}
+    elif spec.get("reasoning") is not None:
+        body["reasoning"] = spec["reasoning"]
     return body
 
 
@@ -181,11 +181,16 @@ def model_info(name: str) -> dict:
                              "vllm_version": os.environ.get("VLLM_VERSION"),
                              "gpu": os.environ.get("GPU_NAME")}}
     if spec["backend"] == "openrouter":
-        # openrouter - the pinned provider, the snapshot and the reasoning effort
+        # openrouter - the pinned provider, the snapshot and the reasoning effort; a
+        # model's own reasoning field (qwen3-14b) is added only when it has one, so the
+        # earlier models' settings, and their cache keys, stay as they were
+        settings = {**DECODING, "max_output_tokens": OPENROUTER_MAX_OUTPUT_TOKENS,
+                    "snapshot": spec["snapshot"], "provider_routing": provider_routing(spec),
+                    "reasoning_effort": spec.get("reasoning_effort")}
+        if spec.get("reasoning") is not None:
+            settings["reasoning"] = spec["reasoning"]
         return {"model": name, "provider": "openrouter", "backend_model": spec["model"],
-                "settings": {**DECODING, "max_output_tokens": OPENROUTER_MAX_OUTPUT_TOKENS,
-                             "snapshot": spec["snapshot"], "provider_routing": provider_routing(spec),
-                             "reasoning_effort": spec.get("reasoning_effort")}}
+                "settings": settings}
     info = {"model": name, "provider": spec["backend"], "backend_model": spec["model"],
             "settings": {**DECODING, "max_output_tokens": MAX_OUTPUT_TOKENS,
                          "num_ctx": spec.get("num_ctx")}}

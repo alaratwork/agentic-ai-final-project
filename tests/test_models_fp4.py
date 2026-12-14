@@ -1,6 +1,7 @@
 # Alara Hakki - agentic ai
 # final project: judging a tool by its cover
-# TEST layer - fp4's model settings: the vllm backend, phi-4-mini's context, the overflow guard
+# TEST layer - fp4's model settings: the vllm backend, the openrouter fallback models,
+#       phi-4-mini's context, the overflow guard
 # Does: checks the exact request a vllm model sends (through a mock http transport), that
 #       a vllm model without a pinned revision is refused, what the record says about a
 #       vllm model, that vllm and ollama need no budget, phi-4-mini's 16384-token context,
@@ -20,7 +21,7 @@ import pytest
 from langchain_openai import ChatOpenAI
 
 import app.models as models
-from app.models import MODELS, get_chat_model, model_info, vllm_kwargs
+from app.models import MODELS, get_chat_model, model_info, openrouter_body, vllm_kwargs
 from evals.episodes import expand_episodes, spec_for
 from evals.runner import run_spec
 from tests.fakes import ScriptedModel
@@ -68,10 +69,21 @@ def test_qwen3_8b_request_has_the_fixed_settings_and_thinking_off():
 
 
 def test_gpt_oss_120b_asks_for_low_reasoning_like_gpt_oss_20b():
-    # effort - the larger gpt-oss gets the same reasoning effort as the smaller one
-    fake = FakeVllm()
-    fake_vllm_model("gpt-oss-120b", fake).invoke("hi")
-    assert fake.requests[0]["reasoning_effort"] == "low" == MODELS["gpt-oss-20b"]["reasoning_effort"]
+    # effort - the larger gpt-oss gets the same provider and reasoning effort as the smaller one
+    big, small = MODELS["gpt-oss-120b"], MODELS["gpt-oss-20b"]
+    assert openrouter_body(big)["reasoning"] == {"effort": "low"} == openrouter_body(small)["reasoning"]
+    assert big["provider"] == small["provider"] == "deepinfra/bf16"
+
+
+def test_openrouter_fallback_models_keep_the_gpu_settings():
+    # fallback - qwen3-14b runs with thinking off, as qwen3-8b did, and the record says so;
+    # mistral's provider takes no reasoning field, so none is sent
+    assert openrouter_body(MODELS["qwen3-14b"])["reasoning"] == {"enabled": False}
+    assert model_info("qwen3-14b")["settings"]["reasoning"] == {"enabled": False}
+    assert "reasoning" not in openrouter_body(MODELS["mistral-small-3.2"])
+    assert "reasoning" not in model_info("gpt-oss-20b")["settings"]
+    assert {MODELS[m]["provider"].split("/")[0] for m in ("gpt-oss-120b", "mistral-small-3.2",
+                                                          "qwen3-14b")} == {"deepinfra"}
 
 
 def test_server_address_comes_from_the_environment(monkeypatch):
@@ -93,14 +105,14 @@ def test_vllm_model_without_a_pinned_revision_is_refused(monkeypatch):
 
 def test_record_says_which_weights_answered_and_where(monkeypatch):
     # info - revision, parser, dtype, vllm version and gpu go into every record's settings
-    monkeypatch.setitem(MODELS["gpt-oss-120b"], "revision", "def456")
+    monkeypatch.setitem(MODELS["qwen3-8b"], "revision", "def456")
     monkeypatch.setenv("VLLM_VERSION", "0.0.test")
-    monkeypatch.setenv("GPU_NAME", "NVIDIA GH200")
-    info = model_info("gpt-oss-120b")
-    assert info["provider"] == "vllm" and info["backend_model"] == "openai/gpt-oss-120b"
+    monkeypatch.setenv("GPU_NAME", "NVIDIA A40")
+    info = model_info("qwen3-8b")
+    assert info["provider"] == "vllm" and info["backend_model"] == "Qwen/Qwen3-8B"
     settings = info["settings"]
     assert (settings["revision"], settings["tool_parser"], settings["vllm_version"], settings["gpu"]) == (
-        "def456", "openai", "0.0.test", "NVIDIA GH200")
+        "def456", "hermes", "0.0.test", "NVIDIA A40")
 
 
 def test_only_openrouter_models_need_a_budget():
@@ -130,12 +142,9 @@ def test_overlong_local_prompt_is_logged_as_context_overflow():
 # tests end
 
 
-def test_every_vllm_model_is_pinned_with_its_serve_flags():
-    # pinned - a 40-character commit per vllm model, and the flags vllm needs for its format
+def test_the_vllm_model_is_pinned():
+    # pinned - qwen3-8b is the one vllm model left (2026-12-13), at a 40-character commit
     vllm = {name: spec for name, spec in MODELS.items() if spec["backend"] == "vllm"}
-    assert set(vllm) == {"qwen3-8b", "gpt-oss-120b", "mistral-small-3.2"}
-    assert all(len(spec["revision"]) == 40 for spec in vllm.values())
-    assert "--reasoning-parser" in vllm["gpt-oss-120b"]["serve_args"]
-    assert vllm["mistral-small-3.2"]["serve_args"][:2] == ["--tokenizer-mode", "mistral"]
-    assert model_info("mistral-small-3.2")["settings"]["serve_args"] == vllm["mistral-small-3.2"]["serve_args"]
+    assert set(vllm) == {"qwen3-8b"}
+    assert len(vllm["qwen3-8b"]["revision"]) == 40 and vllm["qwen3-8b"]["serve_args"] == []
 

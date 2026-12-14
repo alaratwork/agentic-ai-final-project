@@ -35,7 +35,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 # models - fp2's four, then fp4's open-weight models; a model not listed here gets the
 # next free slot after them, so a color always follows the model, never its rank
 MODEL_ORDER = ("phi4-mini", "deepseek-v4-flash", "qwen3.8-27b", "gpt-oss-20b",
-               "qwen3-8b", "gpt-oss-120b")
+               "qwen3-14b", "gpt-oss-120b", "mistral-small-3.2")
 PALETTE = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948")
 MARKERS = ("o", "s", "^", "D", "v", "h", "X", "P")
 SIZES = (2, 10, 20, 50)
