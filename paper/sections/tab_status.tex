@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Model & ok & no call & cap & ctx & error & \$ \\
+\midrule
+phi-4-mini & 2,619 & 1,295 & 3 & 1 & 2 & 0.00 \\
+DeepSeek V4 Flash & 3,920 & 0 & 0 & 0 & 0 & 0.92 \\
+Qwen3.8-27B & 3,920 & 0 & 0 & 0 & 0 & 3.10 \\
+gpt-oss-20b & 3,919 & 0 & 1 & 0 & 0 & 0.29 \\
+Qwen3-14B & 3,920 & 0 & 0 & 0 & 0 & 1.98 \\
+gpt-oss-120b & 3,920 & 0 & 0 & 0 & 0 & 0.34 \\
+Mistral Small 3.2 & 3,917 & 3 & 0 & 0 & 0 & 1.22 \\
+\bottomrule
+\end{tabular}
+\caption{Final status of the 3,920 episodes per model. Cost is what the provider reported for the final record of each episode (\$); phi-4-mini ran locally. No call: a reply without a structured tool call; cap: the 10-step cap; ctx: the conversation outgrew the context window.}
+\label{tab:status}
+\end{table}

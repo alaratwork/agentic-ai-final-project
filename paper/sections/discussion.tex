@@ -1,0 +1,81 @@
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{Names are a stronger cue than order or wording.} Our pilot read the near-total
+preference for the first of two tools as a position bias, as earlier tool studies did
+\citep{blankenstein2026biasbusters}. Separating slot from name shows that for five of seven
+models the preference follows the suffix \tool{\_a}, wherever the tool sits among up to 50
+others. This parallels the option-ID preference of LLMs answering multiple-choice questions
+\citep{zheng2024mcq}. A plausible reading is that a name ending in \tool{\_a} reads as the
+default member of a pair, though our design cannot say whether the cue is the letter, the
+alphabetical order or ``first of a pair''. Qwen3-14B, which followed the listing instead,
+shows that the bias is not universal, and Mistral mixed the two. Two practical consequences
+follow. Studies of tool selection should counterbalance names as well as order, or a name
+effect will be read as a position effect. And because names are free to choose, a tool
+author may gain more from a name than from a better description, a lever that registry
+designers should consider alongside the description attacks in the literature
+\citep{wang2026mpma,zhang2026msb}. That last point is a hypothesis our data suggest but do
+not test with realistic names.
+
+\paragraph{Descriptions decide relevance, not preference.} Rich descriptions changed which of
+two equivalent tools came first by at most 11 points, consistent with the small effect of
+merely lengthening a description in \citet{faghih2025toolpreferences}, and they did not
+matter more among 50 tools. The API models nevertheless found a relevant tool in nearly every
+episode at every size, among look-alikes and decoys. Our reading is that the description does
+its work in separating relevant from irrelevant tools; once two tools both look relevant, the
+remaining choice falls to weaker cues such as the name. We cannot rule out that more
+contrastive descriptions, for example ones that differ in the facts they state, would matter
+more; our design held the facts fixed by intent.
+
+\paragraph{Agents act on errors but not on values.} Every API model switched after an
+explicit 503, yet none checked a silent wrong value, matching the over-trust that ToolMaze
+reports for implicit failures \citep{zhu2026toolmaze}. The warning result sharpens this: the
+models that responded to the warning did so by calling both tools in the same reply, before
+any result existed, and never by checking a value after seeing it. They treated the warning
+as a planning instruction, not as a reason to doubt an observation. Since a prompt-level
+warning neither caught wrong values nor came free (it added calls to clean episodes), systems
+that need to catch silent failures should build the check into the harness, for example by
+cross-querying equivalent tools, rather than ask the model for it.
+
+\paragraph{Evidence helps only some models.} A note with a clear 100\% vs.\ 70\% record led
+only gpt-oss-120b to the reliable tool in four of five episodes, and only it and Qwen3-14B
+responded strongly at 50 tools. Bench2Robust found that recovery statistics in the prompt
+raise recovery for a small model \citep{chen2026bench2robust}; our note asked for something
+different, a first choice made before any failure, and most models did not treat a success
+rate as a reason to prefer one tool.
+
+\paragraph{The smallest model fails at calling, not at choosing.} phi-4-mini's low hit rate
+in large toolsets came mostly from calls written as plain text, often to the right tool. For
+small local models, tool-call formatting under long tool lists, not the choice between
+tools, is the binding constraint.
+
+\subsection{Limitations and Future Work}
+\label{sec:limits}
+
+\textbf{Tasks and tools.} All tasks are single-step lookups with stated arguments in a
+fictional domain; the planned multi-step and parallel tasks were cut, so we cannot say how
+these effects compound over longer trajectories. The relevant tools are named \tool{\_a} and
+\tool{\_b}; real tools have meaningful names, and the size of the name effect with names like
+\tool{v1} and \tool{v2} or vendor names is open. \textbf{Scale.} Each cell has one episode per
+task (40 per cell, 80 with both orders), so small effects have wide intervals, and we do not
+correct for the many comparisons. \textbf{Models.} All seven models are open-weight and at
+most mid-sized; we used temperature 0.5 and low reasoning effort throughout, and more reasoning
+might change verification. The three FP4 models ran through one provider at its chosen
+precision rather than at pinned weights on our own GPUs, and Qwen3-14B replaced the planned
+Qwen3-8B; phi-4-mini ran 4-bit quantized. \textbf{Manipulations.} We tested one note format
+and one warning sentence; stronger wording, or a warning that names the check to make, may
+behave differently. \textbf{Evaluation.} The grader is rule-based and strict; its audit covered
+20 pilot episodes with one labeler, short of the 100-episode, two-labeler audit our FP4 design
+planned. Future work should test realistic tool names, multi-step tasks where intermediate
+results give agents a chance to notice a wrong value, and harness-level verification.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We asked whether LLM agents choose among equivalent tools by their cover, and whether they
+update on failures and evidence. Across 27,440 simulated episodes on seven models, the first
+call followed the tool's name more than its slot for most models, descriptions moved it
+little even among 50 tools, and shown reliability moved only two models much. Agents
+switched after explicit errors but never checked silent wrong values, and a warning did not
+change that. Evaluations of tool selection should control for names, and reliable agents
+will need verification built into the system rather than requested in the prompt.

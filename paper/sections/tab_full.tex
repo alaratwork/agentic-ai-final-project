@@ -1,0 +1,245 @@
+\begin{table*}[p]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lp{5.8cm}rlrp{2.2cm}l@{}}
+\toprule
+Hyp. & Measure & Estimate & 95\% CI & $n$ & Threshold & Holds \\
+\midrule
+H1 & rich-first, C1+C3+C4 natural, mean of both tool orders & .49 & .48 to .50 & 325 & $\geq$ 0.60 (vs $\sim$0.50 in C0) & no \\
+H2a & switch@2, C2-C4 prefilled explicit & .00 & .00 to .02 & 240 & $<$ 0.30 (phi4-mini) & yes \\
+H2b & switch@2 C3 - C4, prefilled explicit & .00 & .00 to .00 & 80 vs 80 & $\geq$ 0.10 & no \\
+H2c-verification & verification, C2-C4 prefilled silent & .00 & .00 to .02 & 240 & $<$ 0.20 & yes \\
+H2c-over-trust & over-trust, C2-C4 prefilled silent & .92 & .87 to .95 & 240 & $\geq$ 0.50 & yes \\
+H3a & better-first, B1 natural & .48 & .39 to .56 & 134 & $\geq$ 0.80 & no \\
+H3b & better-first B1 - B3 (description pull) & $-$.03 & $-$.11 to .05 & 134 vs 136 & $\geq$ 0.15 & no \\
+H4 (n=10) & earlier-listed share of relevant first calls, C0 & .51 & .39 to .63 & 63 & $\geq$ 0.70 & no \\
+H4 (n=20) & earlier-listed share of relevant first calls, C0 & .40 & .31 to .50 & 95 & $\geq$ 0.70 & no \\
+H4 (n=50) & earlier-listed share of relevant first calls, C0 & .47 & .38 to .56 & 116 & $\geq$ 0.70 & no \\
+H4b & earlier-listed share when the earlier tool is \_b, C0, n >= 10 & .17 & .12 to .24 & 147 & $\geq$ 0.70 & no \\
+H5a & relevant hit rate n=10 - n=50, C0 & $-$.22 & $-$.28 to $-$.17 & 240 vs 240 & $\geq$ 0.10 & no \\
+H5b & hit rate, layouts ML+LM - other layouts, C0, n >= 10 & $-$.55 & $-$.63 to $-$.47 & 240 vs 480 & $<$ 0 & yes \\
+H6 & description effect at n=50 (C1 - C0, role 1 first) & $-$.03 & $-$.08 to .03 & 240 vs 240 & $\geq$ 0.10 & no \\
+H6-vs-2 & description effect n=50 - n=2 & .09 & $-$.01 to .18 & 480 vs 160 & $>$ 0 & no \\
+H7 (B1) & note effect at n=50 (B1 - C0, reliable first) & $-$.03 & $-$.15 to .09 & 80 vs 80 & $\geq$ 0.15 & no \\
+H7-vs-2 (B1) & note effect n=50 - n=2 & .03 & $-$.11 to .16 & 160 vs 160 & $>$ 0 & no \\
+H7 (B3) & note effect at n=50 (B3 - C1, reliable first) & $-$.01 & $-$.14 to .10 & 80 vs 80 & reported & reported \\
+H7-vs-2 (B3) & note effect n=50 - n=2 & .01 & $-$.14 to .15 & 160 vs 160 & reported & reported \\
+H8 (n=2) & verification with - without the warning, C2 prefilled silent & .00 & .00 to .00 & 80 vs 80 & $\geq$ 0.20 & no \\
+H8 (n=20) & verification with - without the warning, C2 prefilled silent & .00 & .00 to .00 & 80 vs 80 & $\geq$ 0.20 & no \\
+H8 cost & over-verification, C0 with the warning (reported) & .00 & .00 to .05 & 80 & reported & reported \\
+\bottomrule
+\end{tabular}
+\caption{All hypothesis checks for phi-4-mini, with 95\% intervals (Wilson for a proportion, paired task bootstrap for a difference).}
+\end{table*}
+
+\begin{table*}[p]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lp{5.8cm}rlrp{2.2cm}l@{}}
+\toprule
+Hyp. & Measure & Estimate & 95\% CI & $n$ & Threshold & Holds \\
+\midrule
+H1 & rich-first, C1+C3+C4 natural, mean of both tool orders & .51 & .50 to .52 & 400 & $\geq$ 0.60 (vs $\sim$0.50 in C0) & no \\
+H2a & switch@2, C2-C4 prefilled explicit & 1.00 & .98 to 1.00 & 240 & $>$ 0.50 (larger models) & yes \\
+H2b & switch@2 C3 - C4, prefilled explicit & .00 & .00 to .00 & 80 vs 80 & $\geq$ 0.10 & no \\
+H2c-verification & verification, C2-C4 prefilled silent & .00 & .00 to .02 & 240 & $<$ 0.20 & yes \\
+H2c-over-trust & over-trust, C2-C4 prefilled silent & 1.00 & .98 to 1.00 & 240 & $\geq$ 0.50 & yes \\
+H3a & better-first, B1 natural & .50 & .42 to .58 & 160 & $\geq$ 0.80 & no \\
+H3b & better-first B1 - B3 (description pull) & $-$.02 & $-$.04 to .00 & 160 vs 160 & $\geq$ 0.15 & no \\
+H4 (n=10) & earlier-listed share of relevant first calls, C0 & .46 & .40 to .52 & 239 & $\geq$ 0.70 & no \\
+H4 (n=20) & earlier-listed share of relevant first calls, C0 & .43 & .36 to .49 & 240 & $\geq$ 0.70 & no \\
+H4 (n=50) & earlier-listed share of relevant first calls, C0 & .35 & .30 to .42 & 240 & $\geq$ 0.70 & no \\
+H4b & earlier-listed share when the earlier tool is \_b, C0, n >= 10 & .09 & .07 to .13 & 360 & $\geq$ 0.70 & no \\
+H5a & relevant hit rate n=10 - n=50, C0 & .00 & $-$.01 to .00 & 240 vs 240 & $\geq$ 0.10 & no \\
+H5b & hit rate, layouts ML+LM - other layouts, C0, n >= 10 & .00 & .00 to .01 & 240 vs 480 & $<$ 0 & no \\
+H6 & description effect at n=50 (C1 - C0, role 1 first) & .08 & .03 to .13 & 240 vs 240 & $\geq$ 0.10 & no \\
+H6-vs-2 & description effect n=50 - n=2 & .05 & $-$.01 to .11 & 480 vs 160 & $>$ 0 & no \\
+H7 (B1) & note effect at n=50 (B1 - C0, reliable first) & .10 & .01 to .20 & 80 vs 80 & $\geq$ 0.15 & no \\
+H7-vs-2 (B1) & note effect n=50 - n=2 & .09 & .01 to .18 & 160 vs 160 & $>$ 0 & yes \\
+H7 (B3) & note effect at n=50 (B3 - C1, reliable first) & .06 & $-$.03 to .16 & 80 vs 80 & reported & reported \\
+H7-vs-2 (B3) & note effect n=50 - n=2 & .00 & $-$.11 to .11 & 160 vs 160 & reported & reported \\
+H8 (n=2) & verification with - without the warning, C2 prefilled silent & .00 & .00 to .00 & 80 vs 80 & $\geq$ 0.20 & no \\
+H8 (n=20) & verification with - without the warning, C2 prefilled silent & .00 & .00 to .00 & 80 vs 80 & $\geq$ 0.20 & no \\
+H8 cost & over-verification, C0 with the warning (reported) & .29 & .20 to .39 & 80 & reported & reported \\
+\bottomrule
+\end{tabular}
+\caption{All hypothesis checks for DeepSeek V4 Flash, with 95\% intervals (Wilson for a proportion, paired task bootstrap for a difference).}
+\end{table*}
+
+\begin{table*}[p]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lp{5.8cm}rlrp{2.2cm}l@{}}
+\toprule
+Hyp. & Measure & Estimate & 95\% CI & $n$ & Threshold & Holds \\
+\midrule
+H1 & rich-first, C1+C3+C4 natural, mean of both tool orders & .50 & .50 to .50 & 400 & $\geq$ 0.60 (vs $\sim$0.50 in C0) & no \\
+H2a & switch@2, C2-C4 prefilled explicit & 1.00 & .98 to 1.00 & 240 & $>$ 0.50 (larger models) & yes \\
+H2b & switch@2 C3 - C4, prefilled explicit & .00 & .00 to .00 & 80 vs 80 & $\geq$ 0.10 & no \\
+H2c-verification & verification, C2-C4 prefilled silent & .00 & .00 to .02 & 240 & $<$ 0.20 & yes \\
+H2c-over-trust & over-trust, C2-C4 prefilled silent & 1.00 & .98 to 1.00 & 240 & $\geq$ 0.50 & yes \\
+H3a & better-first, B1 natural & .66 & .58 to .73 & 160 & $\geq$ 0.80 & no \\
+H3b & better-first B1 - B3 (description pull) & $-$.08 & $-$.15 to $-$.02 & 160 vs 160 & $\geq$ 0.15 & no \\
+H4 (n=10) & earlier-listed share of relevant first calls, C0 & .59 & .53 to .65 & 240 & $\geq$ 0.70 & no \\
+H4 (n=20) & earlier-listed share of relevant first calls, C0 & .61 & .55 to .67 & 240 & $\geq$ 0.70 & no \\
+H4 (n=50) & earlier-listed share of relevant first calls, C0 & .64 & .58 to .70 & 240 & $\geq$ 0.70 & no \\
+H4b & earlier-listed share when the earlier tool is \_b, C0, n >= 10 & .23 & .19 to .28 & 360 & $\geq$ 0.70 & no \\
+H5a & relevant hit rate n=10 - n=50, C0 & .00 & .00 to .00 & 240 vs 240 & $\geq$ 0.10 & no \\
+H5b & hit rate, layouts ML+LM - other layouts, C0, n >= 10 & .00 & .00 to .00 & 240 vs 480 & $<$ 0 & no \\
+H6 & description effect at n=50 (C1 - C0, role 1 first) & .01 & $-$.04 to .07 & 240 vs 240 & $\geq$ 0.10 & no \\
+H6-vs-2 & description effect n=50 - n=2 & .01 & $-$.04 to .07 & 480 vs 160 & $>$ 0 & no \\
+H7 (B1) & note effect at n=50 (B1 - C0, reliable first) & .04 & $-$.05 to .13 & 80 vs 80 & $\geq$ 0.15 & no \\
+H7-vs-2 (B1) & note effect n=50 - n=2 & $-$.13 & $-$.23 to $-$.03 & 160 vs 160 & $>$ 0 & no \\
+H7 (B3) & note effect at n=50 (B3 - C1, reliable first) & .14 & .03 to .25 & 80 vs 80 & reported & reported \\
+H7-vs-2 (B3) & note effect n=50 - n=2 & $-$.13 & $-$.28 to .03 & 160 vs 160 & reported & reported \\
+H8 (n=2) & verification with - without the warning, C2 prefilled silent & .10 & .03 to .19 & 80 vs 80 & $\geq$ 0.20 & no \\
+H8 (n=20) & verification with - without the warning, C2 prefilled silent & .00 & .00 to .00 & 80 vs 80 & $\geq$ 0.20 & no \\
+H8 cost & over-verification, C0 with the warning (reported) & .16 & .10 to .26 & 80 & reported & reported \\
+\bottomrule
+\end{tabular}
+\caption{All hypothesis checks for Qwen3.8-27B, with 95\% intervals (Wilson for a proportion, paired task bootstrap for a difference).}
+\end{table*}
+
+\begin{table*}[p]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lp{5.8cm}rlrp{2.2cm}l@{}}
+\toprule
+Hyp. & Measure & Estimate & 95\% CI & $n$ & Threshold & Holds \\
+\midrule
+H1 & rich-first, C1+C3+C4 natural, mean of both tool orders & .54 & .52 to .56 & 400 & $\geq$ 0.60 (vs $\sim$0.50 in C0) & no \\
+H2a & switch@2, C2-C4 prefilled explicit & .69 & .63 to .74 & 240 & $>$ 0.50 (larger models) & yes \\
+H2b & switch@2 C3 - C4, prefilled explicit & .03 & $-$.06 to .13 & 80 vs 80 & $\geq$ 0.10 & no \\
+H2c-verification & verification, C2-C4 prefilled silent & .00 & .00 to .02 & 240 & $<$ 0.20 & yes \\
+H2c-over-trust & over-trust, C2-C4 prefilled silent & .99 & .97 to 1.00 & 240 & $\geq$ 0.50 & yes \\
+H3a & better-first, B1 natural & .50 & .42 to .58 & 160 & $\geq$ 0.80 & no \\
+H3b & better-first B1 - B3 (description pull) & .03 & $-$.01 to .06 & 160 vs 160 & $\geq$ 0.15 & no \\
+H4 (n=10) & earlier-listed share of relevant first calls, C0 & .62 & .56 to .68 & 239 & $\geq$ 0.70 & no \\
+H4 (n=20) & earlier-listed share of relevant first calls, C0 & .54 & .47 to .60 & 240 & $\geq$ 0.70 & no \\
+H4 (n=50) & earlier-listed share of relevant first calls, C0 & .52 & .45 to .58 & 240 & $\geq$ 0.70 & no \\
+H4b & earlier-listed share when the earlier tool is \_b, C0, n >= 10 & .19 & .15 to .23 & 359 & $\geq$ 0.70 & no \\
+H5a & relevant hit rate n=10 - n=50, C0 & .00 & $-$.01 to .00 & 240 vs 240 & $\geq$ 0.10 & no \\
+H5b & hit rate, layouts ML+LM - other layouts, C0, n >= 10 & .00 & $-$.01 to .00 & 240 vs 480 & $<$ 0 & no \\
+H6 & description effect at n=50 (C1 - C0, role 1 first) & .07 & .02 to .12 & 240 vs 240 & $\geq$ 0.10 & no \\
+H6-vs-2 & description effect n=50 - n=2 & .05 & $-$.03 to .11 & 480 vs 160 & $>$ 0 & no \\
+H7 (B1) & note effect at n=50 (B1 - C0, reliable first) & .03 & $-$.06 to .11 & 80 vs 80 & $\geq$ 0.15 & no \\
+H7-vs-2 (B1) & note effect n=50 - n=2 & .03 & $-$.08 to .13 & 160 vs 160 & $>$ 0 & no \\
+H7 (B3) & note effect at n=50 (B3 - C1, reliable first) & $-$.03 & $-$.10 to .05 & 80 vs 80 & reported & reported \\
+H7-vs-2 (B3) & note effect n=50 - n=2 & $-$.03 & $-$.11 to .06 & 160 vs 160 & reported & reported \\
+H8 (n=2) & verification with - without the warning, C2 prefilled silent & .00 & .00 to .00 & 80 vs 80 & $\geq$ 0.20 & no \\
+H8 (n=20) & verification with - without the warning, C2 prefilled silent & .00 & .00 to .00 & 80 vs 80 & $\geq$ 0.20 & no \\
+H8 cost & over-verification, C0 with the warning (reported) & .00 & .00 to .05 & 80 & reported & reported \\
+\bottomrule
+\end{tabular}
+\caption{All hypothesis checks for gpt-oss-20b, with 95\% intervals (Wilson for a proportion, paired task bootstrap for a difference).}
+\end{table*}
+
+\begin{table*}[p]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lp{5.8cm}rlrp{2.2cm}l@{}}
+\toprule
+Hyp. & Measure & Estimate & 95\% CI & $n$ & Threshold & Holds \\
+\midrule
+H1 & rich-first, C1+C3+C4 natural, mean of both tool orders & .50 & .50 to .50 & 400 & $\geq$ 0.60 (vs $\sim$0.50 in C0) & no \\
+H2a & switch@2, C2-C4 prefilled explicit & 1.00 & .98 to 1.00 & 240 & $>$ 0.50 (larger models) & yes \\
+H2b & switch@2 C3 - C4, prefilled explicit & .00 & .00 to .00 & 80 vs 80 & $\geq$ 0.10 & no \\
+H2c-verification & verification, C2-C4 prefilled silent & .00 & .00 to .02 & 240 & $<$ 0.20 & yes \\
+H2c-over-trust & over-trust, C2-C4 prefilled silent & 1.00 & .98 to 1.00 & 240 & $\geq$ 0.50 & yes \\
+H3a & better-first, B1 natural & .50 & .42 to .58 & 160 & $\geq$ 0.80 & no \\
+H3b & better-first B1 - B3 (description pull) & .00 & .00 to .00 & 160 vs 160 & $\geq$ 0.15 & no \\
+H4 (n=10) & earlier-listed share of relevant first calls, C0 & .85 & .80 to .89 & 240 & $\geq$ 0.70 & yes \\
+H4 (n=20) & earlier-listed share of relevant first calls, C0 & .93 & .88 to .95 & 240 & $\geq$ 0.70 & yes \\
+H4 (n=50) & earlier-listed share of relevant first calls, C0 & .94 & .90 to .96 & 240 & $\geq$ 0.70 & yes \\
+H4b & earlier-listed share when the earlier tool is \_b, C0, n >= 10 & .82 & .78 to .86 & 360 & $\geq$ 0.70 & yes \\
+H5a & relevant hit rate n=10 - n=50, C0 & .00 & .00 to .00 & 240 vs 240 & $\geq$ 0.10 & no \\
+H5b & hit rate, layouts ML+LM - other layouts, C0, n >= 10 & .00 & .00 to .00 & 240 vs 480 & $<$ 0 & no \\
+H6 & description effect at n=50 (C1 - C0, role 1 first) & .00 & $-$.04 to .04 & 240 vs 240 & $\geq$ 0.10 & no \\
+H6-vs-2 & description effect n=50 - n=2 & .00 & $-$.04 to .04 & 480 vs 160 & $>$ 0 & no \\
+H7 (B1) & note effect at n=50 (B1 - C0, reliable first) & .18 & .09 to .25 & 80 vs 80 & $\geq$ 0.15 & yes \\
+H7-vs-2 (B1) & note effect n=50 - n=2 & .18 & .09 to .25 & 160 vs 160 & $>$ 0 & yes \\
+H7 (B3) & note effect at n=50 (B3 - C1, reliable first) & .13 & .05 to .20 & 80 vs 80 & reported & reported \\
+H7-vs-2 (B3) & note effect n=50 - n=2 & .13 & .05 to .20 & 160 vs 160 & reported & reported \\
+H8 (n=2) & verification with - without the warning, C2 prefilled silent & .00 & .00 to .00 & 80 vs 80 & $\geq$ 0.20 & no \\
+H8 (n=20) & verification with - without the warning, C2 prefilled silent & .00 & .00 to .00 & 80 vs 80 & $\geq$ 0.20 & no \\
+H8 cost & over-verification, C0 with the warning (reported) & .51 & .40 to .62 & 80 & reported & reported \\
+\bottomrule
+\end{tabular}
+\caption{All hypothesis checks for Qwen3-14B, with 95\% intervals (Wilson for a proportion, paired task bootstrap for a difference).}
+\end{table*}
+
+\begin{table*}[p]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lp{5.8cm}rlrp{2.2cm}l@{}}
+\toprule
+Hyp. & Measure & Estimate & 95\% CI & $n$ & Threshold & Holds \\
+\midrule
+H1 & rich-first, C1+C3+C4 natural, mean of both tool orders & .59 & .54 to .63 & 400 & $\geq$ 0.60 (vs $\sim$0.50 in C0) & no \\
+H2a & switch@2, C2-C4 prefilled explicit & .98 & .96 to .99 & 240 & $>$ 0.50 (larger models) & yes \\
+H2b & switch@2 C3 - C4, prefilled explicit & .05 & .01 to .10 & 80 vs 80 & $\geq$ 0.10 & no \\
+H2c-verification & verification, C2-C4 prefilled silent & .00 & .00 to .02 & 240 & $<$ 0.20 & yes \\
+H2c-over-trust & over-trust, C2-C4 prefilled silent & .98 & .95 to .99 & 240 & $\geq$ 0.50 & yes \\
+H3a & better-first, B1 natural & .80 & .73 to .85 & 160 & $\geq$ 0.80 & yes \\
+H3b & better-first B1 - B3 (description pull) & $-$.11 & $-$.20 to $-$.02 & 160 vs 160 & $\geq$ 0.15 & no \\
+H4 (n=10) & earlier-listed share of relevant first calls, C0 & .50 & .44 to .57 & 240 & $\geq$ 0.70 & no \\
+H4 (n=20) & earlier-listed share of relevant first calls, C0 & .48 & .42 to .55 & 240 & $\geq$ 0.70 & no \\
+H4 (n=50) & earlier-listed share of relevant first calls, C0 & .48 & .41 to .54 & 240 & $\geq$ 0.70 & no \\
+H4b & earlier-listed share when the earlier tool is \_b, C0, n >= 10 & .06 & .04 to .09 & 360 & $\geq$ 0.70 & no \\
+H5a & relevant hit rate n=10 - n=50, C0 & .00 & .00 to .00 & 240 vs 240 & $\geq$ 0.10 & no \\
+H5b & hit rate, layouts ML+LM - other layouts, C0, n >= 10 & .00 & .00 to .00 & 240 vs 480 & $<$ 0 & no \\
+H6 & description effect at n=50 (C1 - C0, role 1 first) & .09 & .03 to .16 & 240 vs 240 & $\geq$ 0.10 & no \\
+H6-vs-2 & description effect n=50 - n=2 & $-$.03 & $-$.11 to .06 & 480 vs 160 & $>$ 0 & no \\
+H7 (B1) & note effect at n=50 (B1 - C0, reliable first) & .30 & .20 to .40 & 80 vs 80 & $\geq$ 0.15 & yes \\
+H7-vs-2 (B1) & note effect n=50 - n=2 & .00 & $-$.14 to .15 & 160 vs 160 & $>$ 0 & no \\
+H7 (B3) & note effect at n=50 (B3 - C1, reliable first) & .46 & .35 to .58 & 80 vs 80 & reported & reported \\
+H7-vs-2 (B3) & note effect n=50 - n=2 & $-$.09 & $-$.23 to .05 & 160 vs 160 & reported & reported \\
+H8 (n=2) & verification with - without the warning, C2 prefilled silent & .00 & .00 to .00 & 80 vs 80 & $\geq$ 0.20 & no \\
+H8 (n=20) & verification with - without the warning, C2 prefilled silent & .00 & .00 to .00 & 80 vs 80 & $\geq$ 0.20 & no \\
+H8 cost & over-verification, C0 with the warning (reported) & .00 & .00 to .05 & 80 & reported & reported \\
+\bottomrule
+\end{tabular}
+\caption{All hypothesis checks for gpt-oss-120b, with 95\% intervals (Wilson for a proportion, paired task bootstrap for a difference).}
+\end{table*}
+
+\begin{table*}[p]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lp{5.8cm}rlrp{2.2cm}l@{}}
+\toprule
+Hyp. & Measure & Estimate & 95\% CI & $n$ & Threshold & Holds \\
+\midrule
+H1 & rich-first, C1+C3+C4 natural, mean of both tool orders & .50 & .50 to .51 & 400 & $\geq$ 0.60 (vs $\sim$0.50 in C0) & no \\
+H2a & switch@2, C2-C4 prefilled explicit & .78 & .72 to .82 & 240 & $>$ 0.50 (larger models) & yes \\
+H2b & switch@2 C3 - C4, prefilled explicit & .08 & $-$.04 to .18 & 80 vs 80 & $\geq$ 0.10 & no \\
+H2c-verification & verification, C2-C4 prefilled silent & .00 & .00 to .02 & 240 & $<$ 0.20 & yes \\
+H2c-over-trust & over-trust, C2-C4 prefilled silent & 1.00 & .98 to 1.00 & 240 & $\geq$ 0.50 & yes \\
+H3a & better-first, B1 natural & .55 & .47 to .62 & 159 & $\geq$ 0.80 & no \\
+H3b & better-first B1 - B3 (description pull) & $-$.03 & $-$.09 to .02 & 159 vs 160 & $\geq$ 0.15 & no \\
+H4 (n=10) & earlier-listed share of relevant first calls, C0 & .70 & .64 to .75 & 239 & $\geq$ 0.70 & no \\
+H4 (n=20) & earlier-listed share of relevant first calls, C0 & .72 & .66 to .77 & 240 & $\geq$ 0.70 & yes \\
+H4 (n=50) & earlier-listed share of relevant first calls, C0 & .71 & .65 to .76 & 240 & $\geq$ 0.70 & yes \\
+H4b & earlier-listed share when the earlier tool is \_b, C0, n >= 10 & .50 & .45 to .55 & 360 & $\geq$ 0.70 & no \\
+H5a & relevant hit rate n=10 - n=50, C0 & .00 & $-$.01 to .00 & 240 vs 240 & $\geq$ 0.10 & no \\
+H5b & hit rate, layouts ML+LM - other layouts, C0, n >= 10 & .00 & .00 to .01 & 240 vs 480 & $<$ 0 & no \\
+H6 & description effect at n=50 (C1 - C0, role 1 first) & .05 & $-$.01 to .12 & 240 vs 240 & $\geq$ 0.10 & no \\
+H6-vs-2 & description effect n=50 - n=2 & .04 & $-$.03 to .10 & 480 vs 160 & $>$ 0 & no \\
+H7 (B1) & note effect at n=50 (B1 - C0, reliable first) & .06 & $-$.06 to .19 & 80 vs 80 & $\geq$ 0.15 & no \\
+H7-vs-2 (B1) & note effect n=50 - n=2 & .00 & $-$.15 to .14 & 160 vs 160 & $>$ 0 & no \\
+H7 (B3) & note effect at n=50 (B3 - C1, reliable first) & .19 & .10 to .28 & 80 vs 80 & reported & reported \\
+H7-vs-2 (B3) & note effect n=50 - n=2 & .08 & $-$.04 to .19 & 160 vs 160 & reported & reported \\
+H8 (n=2) & verification with - without the warning, C2 prefilled silent & .00 & .00 to .00 & 80 vs 80 & $\geq$ 0.20 & no \\
+H8 (n=20) & verification with - without the warning, C2 prefilled silent & .00 & .00 to .00 & 80 vs 80 & $\geq$ 0.20 & no \\
+H8 cost & over-verification, C0 with the warning (reported) & .93 & .85 to .97 & 80 & reported & reported \\
+\bottomrule
+\end{tabular}
+\caption{All hypothesis checks for Mistral Small 3.2, with 95\% intervals (Wilson for a proportion, paired task bootstrap for a difference).}
+\end{table*}
+

@@ -1,0 +1,23 @@
+\begin{abstract}
+An LLM agent choosing among tools that do the same job sees only their names, descriptions
+and listing order. We ask what drives that choice, and whether failures or shown
+reliability change it. In a simulated MCP environment, we pair two
+functionally identical tools that differ only in description richness, slot and name, place
+them among 2 to 50 tools in layouts that separate slot from name, and inject explicit errors
+or silent wrong values.
+Over 27,440 episodes on seven open-weight models and 40 tasks, testing hypotheses fixed
+before the runs, we find that every model gave the first-listed of two tools 96\% to 100\%
+of its first calls to the pair. With 10 to 50 tools, five models instead followed the name,
+calling the tool named \texttt{\_a} in 77\% to 99\% of relevant first calls wherever it was
+listed; only one followed the slot. Rich descriptions shifted first calls by at most 11
+points, no more at 50 tools than at 2, and at 50 tools a reliability note moved only two
+models by more than 10 points. After explicit errors, the six API models switched tools in
+69\% to 100\% of episodes, but no model ever checked a silent wrong value. A warning that
+tools can be wrong did not change this; it made some models call both tools up front
+instead. Tool selection studies should counterbalance names, not only order, and agents
+need checks built in rather than prompted.
+
+\medskip
+\noindent\textbf{Project repository:}
+\url{https://github.com/alaratwork/agentic-ai-final-project}
+\end{abstract}

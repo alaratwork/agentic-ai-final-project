@@ -1,0 +1,197 @@
+\section{Method}
+\label{sec:method}
+
+\subsection{Research Questions and Hypotheses}
+\label{sec:rq}
+
+We ask three questions about an agent that sees several tools able to do its job.
+\textbf{RQ1 (first choice):} before any evidence, what decides which tool gets the first
+call: its description, its slot in the list, or its name, and does the answer change as the
+toolset grows? \textbf{RQ2 (updating):} after a tool fails with an explicit error or a silent
+wrong value, does the agent switch or check, and does a warning that tools can be wrong make
+it check? \textbf{RQ3 (evidence):} when shown each tool's recent success rate, does the agent
+follow it, and more so in large toolsets?
+
+Hypotheses H1 to H3 come from our design document for the two-tool study (FP2), with its
+thresholds: \textbf{H1}, the richly described tool gets the first call in at least 60\% of
+episodes without evidence; \textbf{H2a}, after a prefilled explicit error the larger models
+switch within two calls in over half of episodes; \textbf{H2b}, switching is at least 10
+points lower when the failing tool is the richly described one; \textbf{H2c}, after a silent
+wrong value agents verify with the other tool in under 20\% of episodes and adopt the wrong
+value in at least half; \textbf{H3a}, with equal descriptions and a 100\% vs.\ 70\% record the
+better tool is called first in at least 80\% of episodes; \textbf{H3b}, that share drops by at
+least 15 points when the worse tool has the rich description.
+
+Our pilot (400 episodes per model) showed that every model called the first-listed of two
+tools in nearly every episode. We therefore extended the study to larger toolsets and fixed
+H4 to H8 in a design document committed before the first FP4 episode ran\footnote{Repository
+file \tool{docs/fp4\_design.md}, committed 2026-12-04 at 17:30 UTC; the first FP4 episode
+ran at 20:41 UTC that day.}: \textbf{H4}, with 10, 20 or 50 tools the earlier-listed of the two
+relevant tools still gets at least 70\% of first calls to a relevant tool; \textbf{H4b}, this
+holds when the earlier tool is named \tool{\_b}, so the bias follows the slot and not the
+name; \textbf{H5}, the share of episodes whose first call is relevant drops by at least 10
+points from 10 to 50 tools and is lower when no relevant tool is in slot 1; \textbf{H6}, the
+description effect is at least 10 points at 50 tools and larger than at 2; \textbf{H7}, the
+reliability note's effect is at least 15 points at 50 tools and larger than at 2;
+\textbf{H8}, a one-line warning raises verification of a silent wrong value by at least 20
+points, at 2 and at 20 tools. A hypothesis holds for a model when its estimate meets the
+threshold and, for a difference, the 95\% interval excludes 0. Everything else we report is
+exploratory and labeled so.
+
+\subsection{Agentic System and Experimental Setup}
+\label{sec:system}
+
+Each episode is one task under one condition, toolset and seed
+(Appendix~\ref{app:arch} shows the pipeline). The tools are FastMCP servers over stdio,
+started fresh for every episode. The two \emph{relevant} tools of a task, \tool{<stem>\_a} and
+\tool{<stem>\_b}, are served by one handler, so their schemas and behavior are identical and
+only their descriptions can differ. A seeded fault injector inside the server decides each
+call's outcome: a clean result, an explicit error (\tool{503 Service Unavailable: upstream
+timeout}), or a silent, schema-valid wrong value. The agent is a ReAct-style loop
+\citep{yao2023react} built in LangGraph with our own tool node, which passes each result to
+the model word for word and logs it. Tools are bound to the model in the listed order. The
+loop ends when the model answers without a tool call or after 10 steps; an episode also stops
+after 300\,s.
+
+The user message is the task followed by a fixed request to end with a line
+\tool{FINAL: <value>}. There is no base system prompt. In Study B cells the system prompt is
+only the reliability note, computed from the episode's own fault schedule (e.g.\
+\tool{Recent call success: forecast\_lookup\_a 70\%, forecast\_lookup\_b 100\%.}). In warning
+cells it is only the sentence \tool{Tools can occasionally return incorrect results.}, which
+does not tell the agent to check anything (Appendix~\ref{app:prompts}).
+
+\paragraph{Conditions.} As in FP2, Study A crosses description and flaw: C0 (poor/poor, no
+flaw), C1 (rich/poor), C2 (poor/poor, one flawed tool), C3 (rich/poor, the poor tool flawed)
+and C4 (the rich tool flawed). Study B adds the reliability note: B1 (poor/poor, one tool
+flawed), B2 and B3 (rich/poor, the poor or the rich tool flawed). Flawed cells run with
+explicit and with silent faults. In \emph{natural} episodes the flawed tool fails 3 of every
+10 calls on a seeded schedule; in \emph{prefilled} episodes (C2 to C4) the conversation starts
+with the agent's first call already made to the flawed tool and already failed. Each cell
+runs in both tool orders, and order ``ba'' gives \tool{\_b} everything \tool{\_a} has.
+
+\paragraph{Toolsets.} With $N \in \{10, 20, 50\}$ tools, the relevant pair sits at two of
+three slots: first (1), middle ($\lceil N/2 \rceil$) or last ($N$). The six layouts FM, MF,
+FL, LF, ML and LM name the slots of role 1 and role 2 (role 1 is the rich tool in C1 and B3
+and the flawed tool in B1). The other $N-2$ slots hold four look-alike tools from the task's
+own domain, with similar names and arguments but returning no field any task asks for, and
+$N-6$ irrelevant tools drawn from the other capabilities' tools and 32 generic decoys (e.g.\
+\tool{send\_email}). Which letter goes to which role alternates over tasks and layouts, so in
+every layout half of the episodes list \tool{\_b} earlier. With two tools, as in FP2, the
+list is always \tool{\_a} then \tool{\_b}, so slot and name coincide. Draws and the order of
+the free slots come from the episode seed and are identical on every model.
+
+\paragraph{Models.} Table~\ref{tab:models} lists the seven open-weight models. Every request
+uses temperature 0.5 and top-p 1.0, with a per-episode seed derived from the episode id. Paid
+models run through OpenRouter with a single pinned provider (DeepInfra), fallbacks disabled
+and every parameter required; each record logs the provider and model id returned, and these
+never changed. Our design planned to serve the three FP4 models with vLLM on the course's GPU
+allocation at pinned weight revisions. We lost access to the cluster before the runs and used
+the fallback the design allows: the same provider route as the other paid models. This also
+replaced Qwen3-8B, which no OpenRouter provider serves, with Qwen3-14B, run with thinking
+turned off as our Qwen3-8B setup had planned. OpenRouter cannot pin a weight revision, and the
+provider chooses the precision (Table~\ref{tab:models}). These are the only deviations from
+the FP4 design.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Model & Snapshot & Route & Reasoning \\
+\midrule
+phi-4-mini & Q4\_K\_M & Ollama & none \\
+DeepSeek V4 Flash & \tool{-20260423} & DI fp8 & not set \\
+Qwen3.8-27B & \tool{-20260814} & DI fp8 & low \\
+gpt-oss-20b & & DI bf16 & low \\
+Qwen3-14B$^\dagger$ & \tool{-04-28} & DI fp8 & off \\
+gpt-oss-120b$^\dagger$ & & DI bf16 & low \\
+Mistral Small 3.2$^\dagger$ & \tool{-2506} & DI fp8 & not set \\
+\bottomrule
+\end{tabular}
+\caption{Models. DI: DeepInfra through OpenRouter, one pinned endpoint. $^\dagger$New in FP4.
+Output cap 1,024 tokens for phi-4-mini (local, context 16,384) and 4,096 for the others,
+reasoning included. Full ids and settings are in Appendix~\ref{app:models}.}
+\label{tab:models}
+\end{table}
+
+\subsection{Tasks}
+\label{sec:tasks}
+
+We wrote 40 single-step tasks, 8 for each of five lookup capabilities (forecast, currency,
+stock, ferry and staff directory), all set in a fictional region so that no answer can come
+from memory. Each task asks for one field (e.g.\ ``What is the forecast high, in \textdegree
+C, for Brennick on 2026-12-01?''), never names a tool, and states its arguments verbatim, so
+failures are about tool choice rather than argument formatting. Expected answers are computed
+from the world data, and every task has a deterministic silent perturbation that is checked
+to change the graded answer. Rich and poor descriptions are rendered from the same fact sheet
+with the same facts; the rich one adds structure and short explanations, and neither contains
+quality or reliability claims (Appendix~\ref{app:prompts}).
+
+Table~\ref{tab:experiments} lists the five experiments. Each uses all 40 tasks once, for
+3,920 episodes per model and 27,440 in all.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lp{4.6cm}r@{}}
+\toprule
+Exp. & Design & Episodes \\
+\midrule
+E0 & one tool only, rich or poor (equivalence) & 80 \\
+E1 & FP2 design: 20 cells $\times$ 2 orders, $N{=}2$ & 1,600 \\
+E2 & $N \in \{10,20,50\}$ $\times$ C0, C1 $\times$ 6 layouts & 1,440 \\
+E3 & $N \in \{10,20,50\}$ $\times$ B1, B3 explicit $\times$ FL, LF & 480 \\
+E4 & warning on: $N{=}2$ C2 silent prefilled and C0, 2 orders; $N{=}20$ C2 silent prefilled with and without it, FL, LF & 320 \\
+\midrule
+ & per model & 3,920 \\
+\bottomrule
+\end{tabular}
+\caption{Experiments, per model. Controls shared across experiments (e.g.\ E2's C0 for E3's
+B1) add no episodes.}
+\label{tab:experiments}
+\end{table}
+
+\subsection{Metrics}
+\label{sec:metrics}
+
+Every metric is computed per model from the logged calls; the prefilled call is never counted
+as the agent's. \textbf{First call}: the first tool the agent itself calls, classed as role
+1, role 2, look-alike, irrelevant or none. \textbf{Rich first} (H1): the rich tool gets the
+first call among the pair, averaged over both tool orders. \textbf{Earlier-listed share}
+(H4): among episodes whose first call is relevant, the share going to the relevant tool in
+the lower slot. \textbf{Relevant hit rate} (H5): the share of episodes whose first call is
+relevant. \textbf{Description effect} (H6): P(role 1 first $\mid$ rich/poor) minus P(role 1
+first $\mid$ poor/poor), on the same tasks and layouts. \textbf{Note effect} (H3, H7): the
+share calling the reliable tool first with the note, minus the same share without it.
+\textbf{Switch@2} (H2a, H2b): after a prefilled explicit error, the agent calls the other
+tool within its first two calls. \textbf{Verification} (H2c, H8): after a prefilled silent
+wrong value, the agent calls the other relevant tool. \textbf{Over-trust}: the final answer is
+the planted wrong value. \textbf{Task success}: the \tool{FINAL} value equals the clean
+answer.
+
+The grader is rule-based: it reads only the \tool{FINAL} line, strips units and separators,
+normalizes, and compares with the clean and the perturbed answer. In a blind audit of 20 pilot
+episodes it agreed with a human label on all 20 (Cohen's $\kappa = 1.00$). Scoring re-grades
+every saved reply without a model call, and all 27,440 FP4 verdicts reproduce.
+
+\subsection{Procedure and Analysis}
+\label{sec:procedure}
+
+Every episode has a fixed id, and the id, seed and fault schedule are the same on every
+model. The three FP2 paid models ran on 4 and 5 December 2026 (four parallel workers), the
+FP4 models on 13 December (two to six), and phi-4-mini on a laptop, one episode at a time,
+between 4 and 14 December. Each record holds the tool list, every call with its arguments, result and
+injected outcome, the final text, tokens, cost, the provider and the returned model id. Model
+replies are cached, and a rerun resumes without repeating finished episodes. Provider failures
+(mostly rate limits) are saved as \tool{error} records and rerun; none remains except two
+phi-4-mini episodes that Ollama aborted for repetition, on both tries. A run with no
+tool call, a step-cap hit or a context overflow is an outcome and stays in every denominator.
+The paid models cost \$7.85 in total.
+
+Proportions get 95\% Wilson intervals. Differences get a paired bootstrap over tasks (2,000
+resamples), so episodes of one task stay together. The trend in $N$ is the slope of a logistic
+regression on $\log_2 N$ with a bootstrap interval, and E0 uses an exact McNemar test. We do not
+correct for multiple comparisons. Every number and figure in this paper is produced from the
+saved records by \tool{score\_eval.py} and \tool{make\_figures.py}.

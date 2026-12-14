@@ -41,7 +41,7 @@ the simulated tools it uses), and the evaluation suite that tests it in `evals/`
 ```
 app/                        the application: the agent and the simulated tool environment
 ├── agent.py                the LangGraph loop: agent node, our own tool node, step cap 10
-├── models.py               the four models (phi-4-mini on Ollama, three on OpenRouter)
+├── models.py               the seven models (phi-4-mini on Ollama, six on OpenRouter)
 ├── servers.py              one FastMCP stdio server per capability, exposing tools a and b
 ├── faults.py               the seeded fault injector: clean, explicit 503, silent wrong value
 ├── descriptions.py         rich and poor tool descriptions, rendered from one fact sheet
@@ -73,6 +73,7 @@ smoke_openrouter.py         six cheap paid episodes to run before a paid experim
 make_figures.py             FP4's figures (pdf and png) from the metrics csvs
 results/<run>/<model>/      episodes.jsonl and manifest.jsonl; results/<run>/metrics/ and audit/
 docs/                       FP4 design and architecture diagram, experiment reference, capability design, build log
+paper/                      the FP4 paper: main.tex, sections/, figures/, refs.bib, make_tables.py
 ```
 
 ## Three rules behind this layout
@@ -140,28 +141,56 @@ no pilot reply is reused.
 python -m evals.episodes configs/fp4/e2.yaml                 # preview: 1,440 episodes per model
 python run_eval.py --config configs/fp4/dev.yaml --cache cache/fp4-dev   # 24-episode check, phi-4-mini
 
+python run_eval.py --config configs/fp4/smoke.yaml --models gpt-oss-120b,mistral-small-3.2,qwen3-14b \
+    --workers 1 --cache cache/fp4-smoke                      # six-episode tool-call check
+
 for e in e0 e1 e2 e3 e4a e4b; do
   python run_eval.py --config configs/fp4/$e.yaml --models phi4-mini --cache cache/fp4
   python run_eval.py --config configs/fp4/$e.yaml --models deepseek-v4-flash,qwen3.8-27b,gpt-oss-20b \
       --workers 4 --cache cache/fp4
+  python run_eval.py --config configs/fp4/$e.yaml --models gpt-oss-120b,mistral-small-3.2 \
+      --workers 6 --cache cache/fp4
+  python run_eval.py --config configs/fp4/$e.yaml --models qwen3-14b --workers 2 --cache cache/fp4
 done
+# then rerun any command with --retry-errors until no record has status "error" (rate limits)
 
 python score_eval.py results/fp4                             # fp2 tables + fp4_*.csv + summary.md
 python make_figures.py results/fp4                           # results/fp4/figures/*.pdf and *.png
 ```
 
-The three open-weight models run on the course's GPU allocation with vLLM 0.34.0, one GPU each:
-`qwen3-8b` on Delta (`--partition=gpuA40x4`), and `gpt-oss-120b` and `mistral-small-3.2` on
-DeltaAI (`--partition=ghx4 --mem=96g`). Their Hugging Face revisions are pinned in `app/models.py`.
+`results/fp4/` already holds all 27,440 FP4 episodes (3,920 per model), so the last two
+commands reproduce every table and figure in the paper without a model call.
 
-1. On each system's login node, once: `WORK=<work folder> bash configs/delta/setup_env.sh`
-   (environments are built per CPU type; the weights are shared through `/work`).
-2. Tool-call check, six episodes per model:
-   `sbatch --account=<account> --partition=<partition> --export=ALL,MODEL=<model>,WORK=<work folder>,CONFIGS=configs/fp4/smoke.yaml configs/delta/vllm_job.sbatch`
-3. Full run: the same command without `CONFIGS`, which runs E0 to E4b.
-4. Copy `results/fp4/<model>/` back into this repository and score as above.
+The three models added in FP4 (`gpt-oss-120b`, `mistral-small-3.2` and `qwen3-14b`) run
+through OpenRouter with DeepInfra pinned, like the other paid models; the exact ids and
+settings are in `app/models.py`. Qwen3-14B runs with thinking turned off (`reasoning:
+{enabled: false}`). The design planned to serve them with vLLM on the course's GPU allocation,
+and `configs/delta/` still holds that route (`setup_env.sh`, `vllm_job.sbatch`, and a pinned
+`qwen3-8b` entry in `app/models.py`), but we lost access to the cluster before the runs and used
+the OpenRouter fallback the design allows. `docs/progress.md` records the switch and its reasons.
+phi-4-mini on Ollama needs the server started with `LLAMA_ARG_CACHE_RAM=0 OLLAMA_NUM_PARALLEL=1`
+for long runs; without it, the server's prompt cache grows until the Mac swaps.
 
-Every record logs the revision, the tool parser, the vLLM version and the GPU.
+### Building the paper
+
+The paper in `paper/` is built from the FP4 records, without a model call. Its tables come
+straight from the metric CSVs, and the numbers in its text come from the same CSVs
+(`results/fp4/metrics/summary.md` and `fp4_*.csv`). It compiles with
+[Tectonic](https://tectonic-typesetting.github.io) (`brew install tectonic` on macOS), which
+fetches the LaTeX packages it needs on first use.
+
+```bash
+python score_eval.py results/fp4                             # metric csvs and summary.md
+python make_figures.py results/fp4                           # figures (pdf and png)
+cp results/fp4/figures/fig_*.pdf paper/figures/
+python paper/make_tables.py results/fp4/metrics paper/sections   # the four generated tables
+cd paper && tectonic -X compile main.tex && cd ..            # writes paper/main.pdf
+```
+
+`make_tables.py` writes the hypothesis table, the name-or-slot table, the per-model tables
+and the status table (`paper/sections/tab_*.tex`); the model and experiment tables are
+written in the section files. The example episode in the appendix is
+`python view_trace.py results/fp4/deepseek-v4-flash/episodes.jsonl --episode 6f9b82cfc909`.
 
 ## Conditions
 

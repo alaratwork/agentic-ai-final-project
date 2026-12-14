@@ -1,0 +1,61 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Tool use at scale.}
+Early tool-use benchmarks evaluate agents over large API collections or small simulated
+domains \citep{qin2024toolllm,yao2025taubench}, and the Model Context Protocol (MCP) gave such
+evaluations a common interface \citep{hou2025mcp}. Recent MCP benchmarks stress different
+things. MCP-Bench connects 20 LLMs to 28 live MCP servers and asks them to find tools from
+fuzzy instructions \citep{wang2025mcpbench}. LiveMCPBench scales to 70 servers and 527 tools,
+and attributes nearly half of its failures to tool retrieval \citep{mo2025livemcpbench}.
+MCPAgentBench uses simulated MCP tools whose candidate lists contain distractors
+\citep{liu2025mcpagentbench}, and PlanBench-XL places functionally similar tools in large tool
+ecosystems \citep{liu2026planbenchxl}. These benchmarks agree that finding and choosing the
+right tool is a bottleneck and that models differ widely, but they score whether an
+agent reaches the right tool, not which of several equally right tools it prefers or why. We
+borrow their large, distractor-heavy toolsets and the simulated-tool approach of
+MCPAgentBench, and ask what decides the choice once the right tools are found.
+
+\paragraph{What steers a choice among equivalent tools.}
+Agents choose tools from text. BiasBusters builds clusters of functionally equivalent tools
+and finds that all seven LLMs it tests are substantially biased: models either fixate on one
+provider or favor tools listed earlier, and semantic similarity between the query and a
+tool's description is the strongest predictor of choice \citep{blankenstein2026biasbusters}.
+Editing a tool's description alone can raise its usage more than tenfold for GPT-4.1 and
+Qwen2.5-7B, although merely lengthening a description shifted usage far less than assertive
+cues (1.32:1 for GPT-4.1 and 1.01:1 for Qwen2.5-7B) \citep{faghih2025toolpreferences}. An audit
+of 856 MCP tools found that 97.1\% of descriptions have at least one ``smell'', and that
+augmenting them raised median task success by 5.85 points at the cost of 67.46\% more steps
+\citep{hasan2026smelly}. Attack work pulls the same lever: MPMA wins preference among similar
+servers through description wording \citep{wang2026mpma}, ToolHijacker optimizes a tool
+document so that it is selected \citep{shi2026toolhijacker}, and MSB includes name-collision
+and preference-manipulation attacks \citep{zhang2026msb}. Real servers also drift from their
+documentation: about 13\% of 10,240 MCP servers document functionality that differs
+substantially from their code \citep{li2026misleading}. Outside tool use, LLMs answering
+multiple-choice questions prefer particular option IDs (such as ``A'') whatever content sits
+behind them, which the authors trace mainly to a prior over the ID tokens rather than to
+position \citep{zheng2024mcq}. Two gaps remain. First, a preference for ``earlier'' tools can
+come from the slot or from the name the earlier tool carries; in our own two-tool pilot the
+first-listed tool was always the one named \tool{\_a}, and to our reading the tool-selection
+studies above do not separate the two. Second, these studies measure a single selection,
+without giving the agent evidence about how the tools behave.
+
+\paragraph{Tool failure and recovery.}
+Most evaluations assume tools work. ToolMaze injects explicit and implicit failures and finds
+that recovery drops by about 37\% for implicit semantic failures, which it attributes to
+over-trust in corrupted outputs \citep{zhu2026toolmaze}. Bench2Robust frames robustness as a
+choice among retrying, switching to an equivalent fallback tool and abstaining, and finds that
+per-tool recovery statistics in the prompt raise a 4B model's pass rate under injected failures
+by 16.8 points \citep{chen2026bench2robust}. PlanBench-XL finds agents most vulnerable when
+failures carry no explicit error signal \citep{liu2026planbenchxl}, and LiveMCPBench shows an
+agent abandoning a task after a timeout without trying another tool \citep{mo2025livemcpbench}.
+None of these varies how the failing tool and its alternative are described.
+
+\paragraph{Our position.}
+The closest work on the manipulation is BiasBusters and \citet{faghih2025toolpreferences}; on
+the measures, ToolMaze and Bench2Robust. We differ in three ways. (1) The tools are honest,
+simulated and functionally identical, so every choice has a known correct answer and only the
+cover (name, slot and description) differs. (2) We cross description, listing slot, tool name,
+toolset size, reliability evidence and a warning, and counterbalance names against slots. (3)
+Each episode yields the first choice before any evidence and the behavior after an explicit or
+silent failure, across seven open-weight models.

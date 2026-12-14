@@ -1,0 +1,95 @@
+\section{Results}
+\label{sec:results}
+
+All 27,440 episodes produced a record (Table~\ref{tab:status}). Two phi-4-mini episodes
+ended in an error, because Ollama aborted the model's first reply for repeating itself, on
+the first run and again on a retry; they are left out of every rate. Table~\ref{tab:hyp}
+reports every pre-registered hypothesis on every model. We take the questions in turn.
+
+\input{sections/tab_hyp}
+
+\paragraph{The tools are equivalent.} Used alone (E0), the rich and the poor tool solved the
+same tasks: the six API models disagreed on at most one of 40 tasks, and phi-4-mini on six
+(rich 35/40, poor 39/40; exact McNemar $p = 0.22$). In the 11 E1 cells without a silent fault
+(880 episodes per model), DeepSeek, Qwen3.8-27B and Qwen3-14B answered every task correctly,
+gpt-oss-20b, gpt-oss-120b and Mistral 93\% to 99\%, and phi-4-mini 54\%.
+
+\subsection{RQ1: What Decides the First Call}
+
+\paragraph{With two tools, the first-listed tool wins and descriptions barely matter.} In C0
+the first-listed tool received 96\% to 100\% of first calls to the pair on every model. A
+rich description did not attract the first call: rich-first, averaged over both tool orders,
+was 0.49 to 0.59, below H1's 0.60 on every model. The rich tool won in order ``ab'', where it
+was also listed first, and lost in order ``ba''.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig_position.pdf}
+\caption{First calls in C0 (poor/poor) by toolset size. Left: among first calls to a relevant
+tool, the share going to the earlier-listed one (dotted line: no preference). Right: the share
+of episodes whose first call is relevant. Bars: 95\% Wilson intervals; $n = 80$ episodes at
+$N{=}2$ and 240 at each larger size.}
+\label{fig:position}
+\end{figure*}
+
+\paragraph{In larger toolsets, the earlier slot loses its pull, but the name does not.}
+Figure~\ref{fig:position} shows that once the relevant pair sits among 10 to 50 tools, the
+earlier-listed share falls to 0.35 to 0.64 for five of the seven models. H4 holds only for
+Qwen3-14B at every size (0.85 to 0.94) and for Mistral Small 3.2 at 20 and 50 tools (0.72,
+0.71). Because the layouts put \tool{\_b} in the earlier slot in half of these episodes, we can
+ask what the remaining preference follows (Table~\ref{tab:letter}, exploratory beyond H4b).
+For five models it follows the name: they called \tool{\_a} in 77\% to 99\% of relevant first
+calls, and when the earlier-listed tool was \tool{\_b} they chose it in only 6\% to 23\% of
+episodes (H4b fails). gpt-oss-120b, for example, called \tool{\_a} in 237 of 240 relevant
+first calls at 10 tools, wherever it was listed. Qwen3-14B is the exception: it followed the
+slot even when the earlier tool was \tool{\_b} (0.82, H4b holds). Mistral sits between the two
+(0.50). So the two-tool ``position bias'' of our pilot was, for most models, a preference for
+the tool named \tool{\_a}; listing order alone mattered for only one model.
+
+\input{sections/tab_letter}
+
+\paragraph{Finding the tool did not get harder, except for the smallest model.} The six API
+models' first call went to a relevant tool in 99.6\% to 100\% of C0 episodes at every size, so
+H5 fails for them: neither 50 tools nor burying the pair away from slot 1 made them miss it.
+phi-4-mini is different. Its first call was relevant in only 26\%, 40\% and 48\% of episodes at
+10, 20 and 50 tools, and in nearly none when no relevant tool was in slot 1 (layouts ML and
+LM; H5b holds, $-0.55$). Most of these misses are not wrong choices: in 1,019 of its 1,128
+episodes without a structured call at 10 or more tools (90\%), phi-4-mini wrote a call to a relevant
+tool as plain text and then gave a placeholder or invented value.
+
+\paragraph{Descriptions matter little at any size.} The description effect (C1 minus C0, same
+tasks and layouts) never exceeded 0.11 and was at most 0.09 at 50 tools, so H6 fails on every
+model, and it was no larger at 50 tools than at 2 (Appendix Figure~\ref{fig:effects}, left).
+
+\subsection{RQ2: Updating After a Failure}
+
+\paragraph{Explicit errors trigger a switch; silent ones are never checked.} After a
+prefilled 503, the six API models called the other tool within two calls in 69\% to 100\% of
+episodes (H2a holds), and they also switched after their own 503s in natural episodes (53\% to
+100\%). phi-4-mini never switched (0 of 240), as H2a predicted for it. Switching did not
+depend on which tool was rich: C3 minus C4 was at most 0.08 (H2b fails everywhere). After a prefilled silent wrong value, no model on any trial called
+the other tool to check it (0 of 240 on every model, H2c verification holds), and the final
+answer was the planted wrong value in 92\% to 100\% of episodes.
+
+\paragraph{The warning did not make agents check.} Telling the agent that ``tools can
+occasionally return incorrect results'' raised verification of the silent wrong value by
+0.10 for Qwen3.8-27B at two tools and by nothing for any other model or at 20 tools (H8 fails on every model;
+Appendix Figure~\ref{fig:warning}; an example episode is in Appendix~\ref{app:trace}). It did change behavior before any result was seen (exploratory). In clean
+two-tool C0 episodes, Mistral Small 3.2 called both tools in 74 of 80 episodes with the
+warning against 35 of 80 without it, Qwen3-14B in 41 against 21, DeepSeek in 23 against 13
+and Qwen3.8-27B in 13 against 1. Mistral, Qwen3-14B and DeepSeek made all but one of these
+double calls in one reply, before either result came back. The warning thus bought an up-front
+second call in clean episodes, at extra cost, but never a check of a suspicious value.
+
+
+\subsection{RQ3: Following Shown Evidence}
+
+\paragraph{A reliability note moves few models.} With two tools, a note showing one tool at
+100\% and the other at 70\% led to the reliable tool first in at least 80\% of B1 episodes only
+for gpt-oss-120b (0.80; H3a). The others stayed near 0.50, the rate of ignoring the note, and
+Qwen3.8-27B reached 0.66. A rich description on the unreliable tool did not pull agents away
+from the evidence: B1 minus B3 was at most 0.03 on every model (H3b fails everywhere), and for
+gpt-oss-120b, the one model that followed the note, it was $-0.11$. In larger toolsets (Appendix Figure~\ref{fig:effects},
+right), the note raised the reliable-first share at 50 tools by 0.30 for gpt-oss-120b and 0.18
+for Qwen3-14B (H7 holds for both), and by 0.10 or less for the others. Only Qwen3-14B and
+DeepSeek showed a larger note effect at 50 tools than at 2.

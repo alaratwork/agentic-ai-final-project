@@ -497,3 +497,60 @@ Before the paid half we reviewed every file. All of these are fixed:
   (16 in `results/fp4`, 6 in `results/fp4-smoke`, all with unknown cost) would still stop
   every GPU run. We moved them out of the repository on the cluster and reran the 16
   episodes, which replay from the response cache with the same replies.
+
+## GPU models moved to OpenRouter (2026-12-13)
+- We lost access to the NCSA clusters (the Duo second factor stopped working and recovery
+  needs the project PI), so the three new FP4 models now run through OpenRouter with one
+  pinned provider, as `docs/fp4_design.md` allows if the cluster is not available. All three
+  are pinned to DeepInfra, the same provider as our other paid models, with no fallbacks.
+- gpt-oss-120b: `openai/gpt-oss-120b` on `deepinfra/bf16`, reasoning effort low, the same
+  provider and effort as gpt-oss-20b.
+- Mistral Small 3.2: `mistralai/mistral-small-3.2-24b-instruct` (snapshot -2506) on
+  `deepinfra/fp8`. Its provider accepts no reasoning field, so none is sent.
+- Qwen3-8B has no provider on OpenRouter (checked 2026-12-13), so **Qwen3-14B takes its
+  place** (`qwen/qwen3-14b`, snapshot -04-28, `deepinfra/fp8`). This is a change from the
+  pre-registered model list. Qwen3-8B ran with thinking off, so Qwen3-14B does too: we send
+  `reasoning: {enabled: false}`. A test request showed 0 reasoning tokens with it and 517
+  without it. The record's settings carry the field.
+- What we lose: OpenRouter cannot pin a Hugging Face revision, and the provider picks the
+  precision (bf16 for gpt-oss-120b, fp8 for the other two) and the tool-call parsing. The
+  records log the provider that served every reply and the model id it returned.
+- The vLLM settings we had prepared, kept here for the record: gpt-oss-120b at revision
+  `b5c939de8f754692c1647ca79fbf85e8c1e70f8a` with the `openai` tool parser and
+  `--reasoning-parser openai_gptoss`; Mistral Small 3.2 at revision
+  `95a6d26c4bfb886c58daf9d3f7332c857cb27b43` with the `mistral` tool parser and
+  `--tokenizer-mode mistral --config-format mistral --load-format mistral
+  --limit-mm-per-prompt {"image": 0}`. Qwen3-8B stays a vLLM model in `app/models.py`
+  because its Delta job (25190739) was already queued; it is not part of the analysis.
+- Checks: both smoke checks passed for all three models (the six-episode FP4 check in
+  `configs/fp4/smoke.yaml` and the pilot's prefilled-history check), about $0.01 in total.
+  DeepInfra rate-limits Qwen3-14B at six parallel requests (HTTP 429 on every call), so it
+  runs with two workers and the other two with six. Episodes that end in a 429 are logged
+  as errors and rerun with `--retry-errors`. 508 tests pass.
+
+## FP4 runs complete, scored, paper draft (2026-12-14)
+- All seven models have 3,920 episodes each, 27,440 in total. The six OpenRouter models
+  finished on 2026-12-13 with no errors left (paid total $7.85). phi-4-mini finished on
+  2026-12-14 on the laptop, with `ollama serve` started with `LLAMA_ARG_CACHE_RAM=0
+  OLLAMA_NUM_PARALLEL=1` (llama.cpp's host prompt cache otherwise grows until the laptop
+  swaps); a disk and swap guard watched the run and never had to stop it.
+- phi-4-mini statuses: ok 2,619, no_tool_call 1,295, step_cap 3, context_overflow 1, error 2.
+  The two errors (`729eb5f10b34`, `89a35b4ab05a`, both B1 explicit with 10 and 20 tools) are
+  Ollama aborting the first reply with "token repeat limit reached". `--retry-errors` gave
+  the same result, as expected with a fixed seed, so both stay as error records and are
+  left out of every rate. We treat this as model behavior, not a provider fault.
+- `score_eval.py results/fp4`: 27,431 saved replies re-graded with no model calls, 0 verdicts
+  differ from the run-time grade. `make_figures.py` and `paper/make_tables.py` rebuilt the
+  figures and tables from these metrics.
+- Added `fp4_exploratory.csv` (in `evals/fp4_metrics.py`, three tests): measures the results
+  raised that the pre-registration did not name, kept apart from the hypotheses: whether
+  the first call follows the `_a` name or the slot, calls written as text that name a
+  relevant tool, and both tools called in one reply. The paper labels them exploratory.
+- The status table in the paper now has a column for context overflow, so every row sums
+  to 3,920. The architecture diagram and README now describe OpenRouter instead of vLLM.
+- Paper (`paper/`): abstract cut to 242 words (the FP4 template asks for 150 to 250); the
+  appendix tables now fit the margins (8 pt per-model tables, a wrapped settings column);
+  a new appendix section shows one full episode (DeepSeek, warning, silent wrong value
+  adopted); the README has the steps that rebuild the paper. The main text ends on page 8.
+- Not done: the FP4 two-labeler grader audit (the paper states this as a limitation).
+  511 tests pass.

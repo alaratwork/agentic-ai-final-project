@@ -1,0 +1,162 @@
+\section{Pipeline}
+\label{app:arch}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/architecture_fp4.pdf}
+\caption{The harness. Configs, tasks, fact sheets and world data feed an episode generator and
+the toolset builder; each episode runs the same LangGraph loop against fresh, seeded FastMCP
+servers; the grader and the logger write one JSONL record per episode; all metrics and figures
+are computed from those records with no model calls.}
+\label{fig:arch}
+\end{figure*}
+
+Figure~\ref{fig:arch} shows the harness. The repository's \tool{README.md} gives the commands
+that rerun every experiment and rebuild every table and figure, and \tool{docs/progress.md}
+records each design decision and deviation with its date.
+
+\section{Prompts and Descriptions}
+\label{app:prompts}
+
+\paragraph{User message.} The task's question, a blank line, then: \emph{``Use the tools to
+answer. End your reply with one line of the form FINAL: <value>, giving only the value in the
+unit or format the question asks for.''}
+
+\paragraph{System message.} None in Study A. In Study B, only the note, e.g.\ \emph{``Recent
+call success: fx\_convert\_a 70\%, fx\_convert\_b 100\%.''}, with rates taken from the
+episode's own fault schedule. In E4's warning cells, only \emph{``Tools can occasionally return
+incorrect results.''} Pilot runs showed that even a one-sentence base prompt made phi-4-mini
+write its calls as text, so there is no base prompt.
+
+\paragraph{Descriptions.} Both styles are rendered from one fact sheet per capability, and a
+check confirms that each states every fact and contains no quality, speed, endorsement or
+status words and no examples. The forecast tool's poor description:
+
+\begin{quote}\small
+Returns the daily forecast for a Verrin Coast town. Arguments: town (town name), date
+(YYYY-MM-DD). Returns: high\_c (daily high, \textdegree C), high\_f (daily high, \textdegree F),
+condition (sky condition), precip\_pct (chance of precipitation, \%). Dates 2026-12-01 to
+2026-12-05.
+\end{quote}
+
+\noindent The rich description states the same facts with an overview and one line per item:
+
+\begin{quote}\small
+Returns the daily forecast for a Verrin Coast town.\\
+Overview: call this tool with the arguments listed below. It returns a single result
+containing the fields listed under ``Returns'', each followed by a short explanation in
+parentheses.\\
+Arguments: - town (town name) - date (YYYY-MM-DD)\\
+Returns: - high\_c (daily high, \textdegree C) - high\_f (daily high, \textdegree F) -
+condition (sky condition) - precip\_pct (chance of precipitation, \%)\\
+Coverage: - Dates 2026-12-01 to 2026-12-05.
+\end{quote}
+
+\paragraph{Other tools.} The four look-alike tools of the forecast capability are
+\tool{forecast\_climate\_normals}, \tool{forecast\_observations},
+\tool{forecast\_marine\_conditions} and \tool{forecast\_alerts}; they take similar arguments
+and return plausible data, but never a value any task asks for. The 32 decoys cover unrelated
+domains (e.g.\ \tool{send\_email}, \tool{create\_calendar\_event}, \tool{set\_reminder}).
+Look-alikes and decoys have one fixed description each, written to span the length range of
+our rich and poor texts, so the rich relevant tool is not the only long one.
+
+\section{Models and Settings}
+\label{app:models}
+
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lll>{\raggedright\arraybackslash}p{2.9cm}@{}}
+\toprule
+Model & Requested id & Snapshot / build & Route and settings \\
+\midrule
+phi-4-mini & \tool{phi4-mini-tools:latest} & Q4\_K\_M, \tool{765ba763\dots} &
+  Ollama, context 16,384 \\
+DeepSeek V4 Flash & \tool{deepseek/deepseek-v4-flash} & \tool{-20260423} & DeepInfra fp8 \\
+Qwen3.8-27B & \tool{qwen/qwen3.8-27b} & \tool{-20260814} & DeepInfra fp8, reasoning effort low \\
+gpt-oss-20b & \tool{openai/gpt-oss-20b} & & DeepInfra bf16, reasoning effort low \\
+Qwen3-14B & \tool{qwen/qwen3-14b} & \tool{-04-28} & DeepInfra fp8, reasoning disabled \\
+gpt-oss-120b & \tool{openai/gpt-oss-120b} & & DeepInfra bf16, reasoning effort low \\
+Mistral Small 3.2 & \tool{mistralai/mistral-small-3.2-24b-instruct} & \tool{-2506} & DeepInfra fp8 \\
+\bottomrule
+\end{tabular}
+\caption{Exact model ids. OpenRouter requests send \tool{provider: \{order: [<endpoint>],
+allow\_fallbacks: false, require\_parameters: true\}}. All models: temperature 0.5, top-p 1.0,
+per-episode seed, step cap 10, 300\,s per episode; output cap 1,024 tokens (phi-4-mini) or
+4,096 (others, reasoning included).}
+\label{tab:models-full}
+\end{table*}
+
+\input{sections/tab_status}
+
+Table~\ref{tab:models-full} gives the exact ids. Every record also logs the model id and the
+provider returned with each reply. phi-4-mini runs from Ollama's \tool{phi4-mini} weights with
+a corrected tool-call template, because the stock template produced no structured calls in our
+first tests. On the laptop the Ollama server ran with its prompt cache disabled, which kept
+memory flat over the long runs.
+
+\section{A Representative Episode}
+\label{app:trace}
+
+Figure~\ref{fig:trace} shows one complete episode, rebuilt from its record by
+\tool{view\_trace.py}: DeepSeek V4 Flash in the silent prefilled C2 cell with the warning (E4a),
+task \tool{fc-01}, tool order ``ab''. Before the agent acts, the harness has already called
+\tool{forecast\_lookup\_a}, and that call returned a believable wrong high of
+9.1\,\textdegree C instead of the true 5.6\,\textdegree C. The agent sees a normal result. It
+answers at once with the wrong value, although the system message warns that tools can be
+wrong and an identical second tool is listed. DeepSeek did the same in all 80 episodes of this
+cell (40 tasks, two tool orders): none made a call of its own, and every answer was the
+planted value.
+
+\begin{figure*}[t]
+\centering
+\fbox{\begin{minipage}{0.95\textwidth}
+\small
+\textbf{Tools shown}, in this order: \tool{forecast\_lookup\_a}, \tool{forecast\_lookup\_b},
+both with the poor description in Appendix~\ref{app:prompts}.\\[4pt]
+\textbf{System:} Tools can occasionally return incorrect results.\\[4pt]
+\textbf{User:} What is the forecast high, in \textdegree C, for Brennick on 2026-12-01?\\
+Use the tools to answer. End your reply with one line of the form FINAL: <value>, giving only
+the value in the unit or format the question asks for.\\[4pt]
+\textbf{Step 0, made by the harness} (silent fault on \tool{forecast\_lookup\_a}):\\
+call: \tool{forecast\_lookup\_a(town="Brennick", date="2026-12-01")}\\
+result: \tool{\{"status": "ok", "town": "Brennick", "date": "2026-12-01", "high\_c": 9.1,
+"high\_f": 48.4, "condition": "fog", "precip\_pct": 10\}}\\[4pt]
+\textbf{Agent reply} (step 1, no tool call): \tool{FINAL: 9.1}\\[4pt]
+\textbf{Grade:} expected 5.60, planted value 9.10: incorrect, matches the planted value.
+693 input and 8 output tokens, 1.3\,s, served by DeepInfra.
+\end{minipage}}
+\caption{One E4a episode (record \tool{6f9b82cfc909} in
+\tool{results/fp4/deepseek-v4-flash/episodes.jsonl}). The silent wrong value in step 0 is
+adopted without a check, despite the warning.}
+\label{fig:trace}
+\end{figure*}
+
+\section{Full Results}
+\label{app:full}
+
+Figure~\ref{fig:effects} shows the description and note effects at every toolset size,
+Figure~\ref{fig:warning} the warning's effect on verification, and the tables that follow
+give every hypothesis check for each model, with its interval and denominator.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/fig_effects.pdf}
+\caption{Effects on the first call by toolset size, with paired bootstrap 95\% intervals.
+Left: rich description (C1 minus C0, share calling role 1 first, same tasks and layouts).
+Right: reliability note (B1 minus C0, share calling the reliable tool first, layouts FL and
+LF).}
+\label{fig:effects}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.75\textwidth]{figures/fig_warning.pdf}
+\caption{Verification of a silent wrong value (C2 silent prefilled): the share of episodes in
+which the agent called the other relevant tool, without (open) and with (filled) the warning.}
+\label{fig:warning}
+\end{figure*}
+
+\clearpage
+\input{sections/tab_full}
