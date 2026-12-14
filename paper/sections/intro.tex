@@ -13,7 +13,7 @@ Prior work shows that such cues matter. Editing a description can change how oft
 used by more than tenfold \citep{faghih2025toolpreferences}, models favor tools listed earlier
 or from one provider \citep{blankenstein2026biasbusters}, and agents recover far less often
 from failures that carry no error signal \citep{zhu2026toolmaze,liu2026planbenchxl}. Three
-things remain unclear. First, ``listed earlier'' can be confounded with the name the earlier
+things remain unclear. First, for two identical tools, ``listed earlier'' can be confounded with the name the earlier
 tool carries: in our own two-tool pilot, the first-listed tool was always the one named
 \tool{\_a}. Second, it is not known whether
 descriptions or evidence about reliability matter more when many tools compete for the call.
@@ -42,8 +42,8 @@ produce a single additional check of a wrong value on six of seven models; inste
 three models call both tools in one reply, before seeing either result, about twice as
 often.
 
-Our research contributions are (i) a design that separates slot from name bias in tool
-selection, and the finding that for most models the apparent position bias is a name bias;
+Our research contributions are (i) a design that separates slot from name bias between
+identical tools, and the finding that for most models the apparent position bias is a name bias;
 (ii) evidence that description richness gains no influence as the toolset grows to 50
 tools, and that a shown reliability record sways only a minority of models; and (iii) the finding that silent wrong values pass unchecked, with
 or without a warning, while a warning changes behavior only before evidence arrives. As

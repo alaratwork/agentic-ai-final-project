@@ -2,10 +2,10 @@
 \label{sec:discussion}
 
 \paragraph{Names are a stronger cue than order or wording.} Our pilot read the near-total
-preference for the first of two tools as a position bias, as earlier tool studies did
-\citep{blankenstein2026biasbusters}. Separating slot from name shows that for five of seven
-models the preference follows the suffix \tool{\_a}, wherever the tool sits among up to 50
-others. This parallels the option-ID preference of LLMs answering multiple-choice questions
+preference for the first of two identical tools as a position bias, as
+\citet{faghih2025toolpreferences} did for the same layout. Separating slot from name shows
+that for five of seven models the preference follows the suffix \tool{\_a}, wherever the tool
+sits among up to 50 others. This parallels the option-ID preference of LLMs answering multiple-choice questions
 \citep{zheng2024mcq}. A plausible reading is that a name ending in \tool{\_a} reads as the
 default member of a pair, though our design cannot say whether the cue is the letter, the
 alphabetical order or ``first of a pair''. Qwen3-14B, which followed the listing instead,
@@ -39,10 +39,10 @@ cross-querying equivalent tools, rather than ask the model for it.
 
 \paragraph{Evidence helps only some models.} A note with a clear 100\% vs.\ 70\% record led
 only gpt-oss-120b to the reliable tool in four of five episodes, and only it and Qwen3-14B
-responded strongly at 50 tools. Bench2Robust found that recovery statistics in the prompt
-raise recovery for a small model \citep{chen2026bench2robust}; our note asked for something
-different, a first choice made before any failure, and most models did not treat a success
-rate as a reason to prefer one tool.
+responded strongly at 50 tools. In Bench2Robust's ablation, success statistics alone added
+only 1.7 points; most of the gain came from fallback maps and recovery rules
+\citep{chen2026bench2robust}. Our note, a success rate shown before any failure, likewise
+moved few models.
 
 \paragraph{The smallest model fails at calling, not at choosing.} phi-4-mini's low hit rate
 in large toolsets came mostly from calls written as plain text, often to the right tool. For
