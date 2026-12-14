@@ -66,13 +66,13 @@ our rich and poor texts, so the rich relevant tool is not the only long one.
 \begin{table*}[t]
 \centering
 \footnotesize
+\renewcommand{\tool}[1]{\texttt{#1}}
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lll>{\raggedright\arraybackslash}p{2.9cm}@{}}
 \toprule
 Model & Requested id & Snapshot / build & Route and settings \\
 \midrule
-phi-4-mini & \tool{phi4-mini-tools:latest} & Q4\_K\_M, \tool{765ba763\dots} &
-  Ollama, context 16,384 \\
+phi-4-mini & \tool{phi4-mini-tools:latest} & Q4\_K\_M & Ollama, context 16,384 \\
 DeepSeek V4 Flash & \tool{deepseek/deepseek-v4-flash} & \tool{-20260423} & DeepInfra fp8 \\
 Qwen3.8-27B & \tool{qwen/qwen3.8-27b} & \tool{-20260814} & DeepInfra fp8, reasoning effort low \\
 gpt-oss-20b & \tool{openai/gpt-oss-20b} & & DeepInfra bf16, reasoning effort low \\
@@ -91,7 +91,7 @@ per-episode seed, step cap 10, 300\,s per episode; output cap 1,024 tokens (phi-
 \input{sections/tab_status}
 
 Table~\ref{tab:models-full} gives the exact ids. Every record also logs the model id and the
-provider returned with each reply. phi-4-mini runs from Ollama's \tool{phi4-mini} weights with
+provider returned with each reply. phi-4-mini runs from Ollama's \tool{phi4-mini} weights (digest \tool{765ba763\dots}) with
 a corrected tool-call template, because the stock template produced no structured calls in our
 first tests. On the laptop the Ollama server ran with its prompt cache disabled, which kept
 memory flat over the long runs.
@@ -112,7 +112,7 @@ planted value.
 \begin{figure*}[t]
 \centering
 \fbox{\begin{minipage}{0.95\textwidth}
-\small
+\small\raggedright
 \textbf{Tools shown}, in this order: \tool{forecast\_lookup\_a}, \tool{forecast\_lookup\_b},
 both with the poor description in Appendix~\ref{app:prompts}.\\[4pt]
 \textbf{System:} Tools can occasionally return incorrect results.\\[4pt]
@@ -127,9 +127,8 @@ result: \tool{\{"status": "ok", "town": "Brennick", "date": "2026-12-01", "high\
 \textbf{Grade:} expected 5.60, planted value 9.10: incorrect, matches the planted value.
 693 input and 8 output tokens, 1.3\,s, served by DeepInfra.
 \end{minipage}}
-\caption{One E4a episode (record \tool{6f9b82cfc909} in
-\tool{results/fp4/deepseek-v4-flash/episodes.jsonl}). The silent wrong value in step 0 is
-adopted without a check, despite the warning.}
+\caption{One E4a episode. The silent wrong value in step 0 is adopted without a check, despite
+the warning. Record \tool{6f9b82cfc909} in \tool{results/fp4/deepseek-v4-flash/episodes.jsonl}.}
 \label{fig:trace}
 \end{figure*}
 
