@@ -1,0 +1,15 @@
+model,outcome,slope_per_doubling,ci_low,ci_high,n
+deepseek-v4-flash,earlier_share,-0.4861,-0.6236,-0.3731,799
+deepseek-v4-flash,hit_rate,0.3492,0.3492,0.3510,800
+gpt-oss-120b,earlier_share,-0.3927,-0.4766,-0.3303,800
+gpt-oss-120b,hit_rate,,,,800
+gpt-oss-20b,earlier_share,-0.4298,-0.5295,-0.3451,799
+gpt-oss-20b,hit_rate,0.3492,0.3492,0.3504,800
+mistral-small-3.2,earlier_share,-0.2628,-0.3456,-0.2019,799
+mistral-small-3.2,hit_rate,0.3492,0.3492,0.3510,800
+phi4-mini,earlier_share,-0.5780,-0.7204,-0.4662,349
+phi4-mini,hit_rate,-0.2094,-0.2910,-0.1305,800
+qwen3-14b,earlier_share,0.0061,-0.1683,0.1470,800
+qwen3-14b,hit_rate,,,,800
+qwen3.8-27b,earlier_share,-0.2553,-0.3385,-0.1773,800
+qwen3.8-27b,hit_rate,,,,800

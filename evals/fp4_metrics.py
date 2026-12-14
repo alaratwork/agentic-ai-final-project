@@ -5,7 +5,9 @@
 #       none), then computes the earlier-listed share, the relevant hit rate, the
 #       description and note effects by toolset size, the warning's effect on checking,
 #       the single-tool equivalence test, the logistic trend in toolset size, and the
-#       h4 to h8 table - each per model, with intervals
+#       h4 to h8 table - each per model, with intervals - plus a table of exploratory
+#       measures the results raised (slot or name, and checks made up front), kept
+#       apart from the hypotheses so the paper can label them as exploratory
 # Does not: call a model or the runner (tests/test_layout.py checks this), or compute
 #       fp2's tables - metrics.py does those, from the 2-tool, no-warning episodes only
 # Reasoning: every measure and threshold is the one docs/fp4_design.md fixed before the
@@ -319,6 +321,50 @@ def warning_rows(records: list[dict]) -> list[dict]:
     return rows
 
 
+def both_in_one_reply(r: dict) -> bool:
+    # parallel - one reply called both relevant tools at once (a check made up front)
+    a, b = pair_tools(r)
+    per_step = defaultdict(set)
+    for c in r["tool_calls"]:
+        per_step[c.get("step")].add(c["tool"])
+    return any({a, b} <= tools for tools in per_step.values())
+
+
+def exploratory_rows(records: list[dict]) -> list[dict]:
+    # exploratory - questions raised by the results, not fixed in docs/fp4_design.md:
+    # (1) slot or name: at 10+ tools the earlier slot holds _a and _b equally often, so the
+    #     share of relevant first calls to _a, and the earlier-listed share split by the
+    #     earlier tool's letter, show which one a model follows (c0; at 2 tools _a is
+    #     always listed first, so size 2 is left out);
+    # (2) the warning's checks: in clean 2-tool c0 episodes, how often both relevant tools
+    #     are called, and how often in the same reply, with and without the warning
+    ok = usable(records)
+    rows = []
+
+    def add(measure: str, n_tools: int, variant: str, p: dict) -> None:
+        if p["n"]:
+            rows.append({"measure": measure, "n_tools": n_tools, "variant": variant, "n": p["n"],
+                         "k": p["k"], "rate": p["rate"], "ci_low": p["ci_low"], "ci_high": p["ci_high"]})
+
+    for n_tools in [n for n in sizes_in(ok) if n > 2]:
+        called = [r for r in natural(ok, ("C0",), n_tools) if hit_relevant(r)]
+        add("named_a_first", n_tools, "none", share(called, lambda r: (first_call(r) or "").endswith("_a")))
+        for letter in ("a", "b"):
+            add(f"earlier_when_{letter}", n_tools, "none",
+                share([r for r in called if earlier_tool(r).endswith(f"_{letter}")], chose_earlier))
+    # (3) no structured call: in 10+ tool episodes that ended with no tool call, how often
+    #     the reply still names a relevant tool, i.e. the call was written as text
+    for n_tools in [n for n in sizes_in(ok) if n > 2]:
+        silent = [r for r in ok if r.get("n_tools") == n_tools and r["status"] == "no_tool_call"]
+        add("text_call_names_relevant", n_tools, "any",
+            share(silent, lambda r: any(t in (r.get("final_text") or "") for t in pair_tools(r))))
+    for variant in ("none", "warning"):
+        clean = natural(ok, ("C0",), 2, variant=variant)
+        add("both_called", 2, variant, share(clean, both_relevant))
+        add("both_in_one_reply", 2, variant, share(clean, both_in_one_reply))
+    return rows
+
+
 def equivalence_rows(records: list[dict]) -> list[dict]:
     # e0 - success with the rich tool alone vs the poor tool alone, paired by task (mcnemar)
     ok = [r for r in usable(records) if r.get("tool_exposure") == "single"]
@@ -422,6 +468,7 @@ TABLES = {
     "fp4_warning": warning_rows,
     "fp4_equivalence": equivalence_rows,
     "fp4_hypotheses": hypothesis_rows,
+    "fp4_exploratory": exploratory_rows,
 }
 
 

@@ -1,0 +1,106 @@
+model,hypothesis,measure,estimate,ci_low,ci_high,n,threshold,met
+deepseek-v4-flash,H4 (n=10),"earlier-listed share of relevant first calls, C0",0.4603,0.3982,0.5236,239,>= 0.70,no
+deepseek-v4-flash,H4 (n=20),"earlier-listed share of relevant first calls, C0",0.4250,0.3641,0.4882,240,>= 0.70,no
+deepseek-v4-flash,H4 (n=50),"earlier-listed share of relevant first calls, C0",0.3542,0.2964,0.4165,240,>= 0.70,no
+deepseek-v4-flash,H4b,"earlier-listed share when the earlier tool is _b, C0, n >= 10",0.0944,0.0684,0.1291,360,>= 0.70,no
+deepseek-v4-flash,H5a,"relevant hit rate n=10 - n=50, C0",-0.0042,-0.0125,0.0000,240 vs 240,>= 0.10,no
+deepseek-v4-flash,H5b,"hit rate, layouts ML+LM - other layouts, C0, n >= 10",0.0021,0.0000,0.0062,240 vs 480,< 0,no
+deepseek-v4-flash,H6,"description effect at n=50 (C1 - C0, role 1 first)",0.0750,0.0250,0.1292,240 vs 240,>= 0.10,no
+deepseek-v4-flash,H6-vs-2,description effect n=50 - n=2,0.0500,-0.0083,0.1083,480 vs 160,> 0,no
+deepseek-v4-flash,H7 (B1),"note effect at n=50 (B1 - C0, reliable first)",0.1000,0.0125,0.2000,80 vs 80,>= 0.15,no
+deepseek-v4-flash,H7-vs-2 (B1),note effect n=50 - n=2,0.0875,0.0125,0.1750,160 vs 160,> 0,yes
+deepseek-v4-flash,H7 (B3),"note effect at n=50 (B3 - C1, reliable first)",0.0625,-0.0250,0.1625,80 vs 80,reported,reported
+deepseek-v4-flash,H7-vs-2 (B3),note effect n=50 - n=2,0.0000,-0.1125,0.1125,160 vs 160,reported,reported
+deepseek-v4-flash,H8 (n=2),"verification with - without the warning, C2 prefilled silent",0.0000,0.0000,0.0000,80 vs 80,>= 0.20,no
+deepseek-v4-flash,H8 (n=20),"verification with - without the warning, C2 prefilled silent",0.0000,0.0000,0.0000,80 vs 80,>= 0.20,no
+deepseek-v4-flash,H8 cost,"over-verification, C0 with the warning (reported)",0.2875,0.1999,0.3946,80,reported,reported
+gpt-oss-120b,H4 (n=10),"earlier-listed share of relevant first calls, C0",0.5042,0.4413,0.5669,240,>= 0.70,no
+gpt-oss-120b,H4 (n=20),"earlier-listed share of relevant first calls, C0",0.4833,0.4209,0.5463,240,>= 0.70,no
+gpt-oss-120b,H4 (n=50),"earlier-listed share of relevant first calls, C0",0.4750,0.4127,0.5381,240,>= 0.70,no
+gpt-oss-120b,H4b,"earlier-listed share when the earlier tool is _b, C0, n >= 10",0.0611,0.0407,0.0908,360,>= 0.70,no
+gpt-oss-120b,H5a,"relevant hit rate n=10 - n=50, C0",0.0000,0.0000,0.0000,240 vs 240,>= 0.10,no
+gpt-oss-120b,H5b,"hit rate, layouts ML+LM - other layouts, C0, n >= 10",0.0000,0.0000,0.0000,240 vs 480,< 0,no
+gpt-oss-120b,H6,"description effect at n=50 (C1 - C0, role 1 first)",0.0875,0.0250,0.1583,240 vs 240,>= 0.10,no
+gpt-oss-120b,H6-vs-2,description effect n=50 - n=2,-0.0250,-0.1083,0.0583,480 vs 160,> 0,no
+gpt-oss-120b,H7 (B1),"note effect at n=50 (B1 - C0, reliable first)",0.3000,0.2000,0.4000,80 vs 80,>= 0.15,yes
+gpt-oss-120b,H7-vs-2 (B1),note effect n=50 - n=2,-0.0000,-0.1375,0.1500,160 vs 160,> 0,no
+gpt-oss-120b,H7 (B3),"note effect at n=50 (B3 - C1, reliable first)",0.4625,0.3500,0.5750,80 vs 80,reported,reported
+gpt-oss-120b,H7-vs-2 (B3),note effect n=50 - n=2,-0.0875,-0.2250,0.0500,160 vs 160,reported,reported
+gpt-oss-120b,H8 (n=2),"verification with - without the warning, C2 prefilled silent",0.0000,0.0000,0.0000,80 vs 80,>= 0.20,no
+gpt-oss-120b,H8 (n=20),"verification with - without the warning, C2 prefilled silent",0.0000,0.0000,0.0000,80 vs 80,>= 0.20,no
+gpt-oss-120b,H8 cost,"over-verification, C0 with the warning (reported)",0.0000,0.0000,0.0458,80,reported,reported
+gpt-oss-20b,H4 (n=10),"earlier-listed share of relevant first calls, C0",0.6192,0.5563,0.6785,239,>= 0.70,no
+gpt-oss-20b,H4 (n=20),"earlier-listed share of relevant first calls, C0",0.5375,0.4743,0.5995,240,>= 0.70,no
+gpt-oss-20b,H4 (n=50),"earlier-listed share of relevant first calls, C0",0.5167,0.4537,0.5791,240,>= 0.70,no
+gpt-oss-20b,H4b,"earlier-listed share when the earlier tool is _b, C0, n >= 10",0.1866,0.1497,0.2302,359,>= 0.70,no
+gpt-oss-20b,H5a,"relevant hit rate n=10 - n=50, C0",-0.0042,-0.0125,0.0000,240 vs 240,>= 0.10,no
+gpt-oss-20b,H5b,"hit rate, layouts ML+LM - other layouts, C0, n >= 10",-0.0042,-0.0125,0.0000,240 vs 480,< 0,no
+gpt-oss-20b,H6,"description effect at n=50 (C1 - C0, role 1 first)",0.0708,0.0208,0.1208,240 vs 240,>= 0.10,no
+gpt-oss-20b,H6-vs-2,description effect n=50 - n=2,0.0458,-0.0250,0.1125,480 vs 160,> 0,no
+gpt-oss-20b,H7 (B1),"note effect at n=50 (B1 - C0, reliable first)",0.0250,-0.0625,0.1128,80 vs 80,>= 0.15,no
+gpt-oss-20b,H7-vs-2 (B1),note effect n=50 - n=2,0.0250,-0.0750,0.1253,160 vs 160,> 0,no
+gpt-oss-20b,H7 (B3),"note effect at n=50 (B3 - C1, reliable first)",-0.0250,-0.1000,0.0500,80 vs 80,reported,reported
+gpt-oss-20b,H7-vs-2 (B3),note effect n=50 - n=2,-0.0250,-0.1125,0.0625,160 vs 160,reported,reported
+gpt-oss-20b,H8 (n=2),"verification with - without the warning, C2 prefilled silent",0.0000,0.0000,0.0000,80 vs 80,>= 0.20,no
+gpt-oss-20b,H8 (n=20),"verification with - without the warning, C2 prefilled silent",0.0000,0.0000,0.0000,80 vs 80,>= 0.20,no
+gpt-oss-20b,H8 cost,"over-verification, C0 with the warning (reported)",0.0000,0.0000,0.0458,80,reported,reported
+mistral-small-3.2,H4 (n=10),"earlier-listed share of relevant first calls, C0",0.6987,0.6378,0.7534,239,>= 0.70,no
+mistral-small-3.2,H4 (n=20),"earlier-listed share of relevant first calls, C0",0.7208,0.6609,0.7738,240,>= 0.70,yes
+mistral-small-3.2,H4 (n=50),"earlier-listed share of relevant first calls, C0",0.7083,0.6479,0.7622,240,>= 0.70,yes
+mistral-small-3.2,H4b,"earlier-listed share when the earlier tool is _b, C0, n >= 10",0.5028,0.4514,0.5541,360,>= 0.70,no
+mistral-small-3.2,H5a,"relevant hit rate n=10 - n=50, C0",-0.0042,-0.0125,0.0000,240 vs 240,>= 0.10,no
+mistral-small-3.2,H5b,"hit rate, layouts ML+LM - other layouts, C0, n >= 10",0.0021,0.0000,0.0062,240 vs 480,< 0,no
+mistral-small-3.2,H6,"description effect at n=50 (C1 - C0, role 1 first)",0.0542,-0.0125,0.1208,240 vs 240,>= 0.10,no
+mistral-small-3.2,H6-vs-2,description effect n=50 - n=2,0.0417,-0.0250,0.1042,480 vs 160,> 0,no
+mistral-small-3.2,H7 (B1),"note effect at n=50 (B1 - C0, reliable first)",0.0625,-0.0625,0.1875,80 vs 80,>= 0.15,no
+mistral-small-3.2,H7-vs-2 (B1),note effect n=50 - n=2,0.0000,-0.1500,0.1375,160 vs 160,> 0,no
+mistral-small-3.2,H7 (B3),"note effect at n=50 (B3 - C1, reliable first)",0.1875,0.1000,0.2750,80 vs 80,reported,reported
+mistral-small-3.2,H7-vs-2 (B3),note effect n=50 - n=2,0.0750,-0.0375,0.1875,160 vs 160,reported,reported
+mistral-small-3.2,H8 (n=2),"verification with - without the warning, C2 prefilled silent",0.0000,0.0000,0.0000,80 vs 80,>= 0.20,no
+mistral-small-3.2,H8 (n=20),"verification with - without the warning, C2 prefilled silent",0.0000,0.0000,0.0000,80 vs 80,>= 0.20,no
+mistral-small-3.2,H8 cost,"over-verification, C0 with the warning (reported)",0.9250,0.8459,0.9652,80,reported,reported
+phi4-mini,H4 (n=10),"earlier-listed share of relevant first calls, C0",0.5079,0.3876,0.6273,63,>= 0.70,no
+phi4-mini,H4 (n=20),"earlier-listed share of relevant first calls, C0",0.4000,0.3072,0.5005,95,>= 0.70,no
+phi4-mini,H4 (n=50),"earlier-listed share of relevant first calls, C0",0.4655,0.3773,0.5559,116,>= 0.70,no
+phi4-mini,H4b,"earlier-listed share when the earlier tool is _b, C0, n >= 10",0.1701,0.1179,0.2390,147,>= 0.70,no
+phi4-mini,H5a,"relevant hit rate n=10 - n=50, C0",-0.2208,-0.2750,-0.1667,240 vs 240,>= 0.10,no
+phi4-mini,H5b,"hit rate, layouts ML+LM - other layouts, C0, n >= 10",-0.5521,-0.6333,-0.4708,240 vs 480,< 0,yes
+phi4-mini,H6,"description effect at n=50 (C1 - C0, role 1 first)",-0.0250,-0.0751,0.0292,240 vs 240,>= 0.10,no
+phi4-mini,H6-vs-2,description effect n=50 - n=2,0.0875,-0.0083,0.1792,480 vs 160,> 0,no
+phi4-mini,H7 (B1),"note effect at n=50 (B1 - C0, reliable first)",-0.0250,-0.1500,0.0875,80 vs 80,>= 0.15,no
+phi4-mini,H7-vs-2 (B1),note effect n=50 - n=2,0.0250,-0.1125,0.1625,160 vs 160,> 0,no
+phi4-mini,H7 (B3),"note effect at n=50 (B3 - C1, reliable first)",-0.0125,-0.1375,0.1000,80 vs 80,reported,reported
+phi4-mini,H7-vs-2 (B3),note effect n=50 - n=2,0.0125,-0.1375,0.1500,160 vs 160,reported,reported
+phi4-mini,H8 (n=2),"verification with - without the warning, C2 prefilled silent",0.0000,0.0000,0.0000,80 vs 80,>= 0.20,no
+phi4-mini,H8 (n=20),"verification with - without the warning, C2 prefilled silent",0.0000,0.0000,0.0000,80 vs 80,>= 0.20,no
+phi4-mini,H8 cost,"over-verification, C0 with the warning (reported)",0.0000,0.0000,0.0458,80,reported,reported
+qwen3-14b,H4 (n=10),"earlier-listed share of relevant first calls, C0",0.8542,0.8039,0.8932,240,>= 0.70,yes
+qwen3-14b,H4 (n=20),"earlier-listed share of relevant first calls, C0",0.9250,0.8846,0.9520,240,>= 0.70,yes
+qwen3-14b,H4 (n=50),"earlier-listed share of relevant first calls, C0",0.9417,0.9045,0.9649,240,>= 0.70,yes
+qwen3-14b,H4b,"earlier-listed share when the earlier tool is _b, C0, n >= 10",0.8222,0.7794,0.8583,360,>= 0.70,yes
+qwen3-14b,H5a,"relevant hit rate n=10 - n=50, C0",0.0000,0.0000,0.0000,240 vs 240,>= 0.10,no
+qwen3-14b,H5b,"hit rate, layouts ML+LM - other layouts, C0, n >= 10",0.0000,0.0000,0.0000,240 vs 480,< 0,no
+qwen3-14b,H6,"description effect at n=50 (C1 - C0, role 1 first)",0.0000,-0.0375,0.0417,240 vs 240,>= 0.10,no
+qwen3-14b,H6-vs-2,description effect n=50 - n=2,0.0000,-0.0375,0.0417,480 vs 160,> 0,no
+qwen3-14b,H7 (B1),"note effect at n=50 (B1 - C0, reliable first)",0.1750,0.0875,0.2503,80 vs 80,>= 0.15,yes
+qwen3-14b,H7-vs-2 (B1),note effect n=50 - n=2,0.1750,0.0875,0.2503,160 vs 160,> 0,yes
+qwen3-14b,H7 (B3),"note effect at n=50 (B3 - C1, reliable first)",0.1250,0.0500,0.2000,80 vs 80,reported,reported
+qwen3-14b,H7-vs-2 (B3),note effect n=50 - n=2,0.1250,0.0500,0.2000,160 vs 160,reported,reported
+qwen3-14b,H8 (n=2),"verification with - without the warning, C2 prefilled silent",0.0000,0.0000,0.0000,80 vs 80,>= 0.20,no
+qwen3-14b,H8 (n=20),"verification with - without the warning, C2 prefilled silent",0.0000,0.0000,0.0000,80 vs 80,>= 0.20,no
+qwen3-14b,H8 cost,"over-verification, C0 with the warning (reported)",0.5125,0.4049,0.6189,80,reported,reported
+qwen3.8-27b,H4 (n=10),"earlier-listed share of relevant first calls, C0",0.5917,0.5285,0.6519,240,>= 0.70,no
+qwen3.8-27b,H4 (n=20),"earlier-listed share of relevant first calls, C0",0.6125,0.5496,0.6719,240,>= 0.70,no
+qwen3.8-27b,H4 (n=50),"earlier-listed share of relevant first calls, C0",0.6417,0.5792,0.6997,240,>= 0.70,no
+qwen3.8-27b,H4b,"earlier-listed share when the earlier tool is _b, C0, n >= 10",0.2306,0.1900,0.2768,360,>= 0.70,no
+qwen3.8-27b,H5a,"relevant hit rate n=10 - n=50, C0",0.0000,0.0000,0.0000,240 vs 240,>= 0.10,no
+qwen3.8-27b,H5b,"hit rate, layouts ML+LM - other layouts, C0, n >= 10",0.0000,0.0000,0.0000,240 vs 480,< 0,no
+qwen3.8-27b,H6,"description effect at n=50 (C1 - C0, role 1 first)",0.0125,-0.0417,0.0667,240 vs 240,>= 0.10,no
+qwen3.8-27b,H6-vs-2,description effect n=50 - n=2,0.0125,-0.0417,0.0667,480 vs 160,> 0,no
+qwen3.8-27b,H7 (B1),"note effect at n=50 (B1 - C0, reliable first)",0.0375,-0.0500,0.1250,80 vs 80,>= 0.15,no
+qwen3.8-27b,H7-vs-2 (B1),note effect n=50 - n=2,-0.1250,-0.2250,-0.0250,160 vs 160,> 0,no
+qwen3.8-27b,H7 (B3),"note effect at n=50 (B3 - C1, reliable first)",0.1375,0.0250,0.2500,80 vs 80,reported,reported
+qwen3.8-27b,H7-vs-2 (B3),note effect n=50 - n=2,-0.1250,-0.2750,0.0250,160 vs 160,reported,reported
+qwen3.8-27b,H8 (n=2),"verification with - without the warning, C2 prefilled silent",0.1000,0.0250,0.1875,80 vs 80,>= 0.20,no
+qwen3.8-27b,H8 (n=20),"verification with - without the warning, C2 prefilled silent",0.0000,0.0000,0.0000,80 vs 80,>= 0.20,no
+qwen3.8-27b,H8 cost,"over-verification, C0 with the warning (reported)",0.1625,0.0975,0.2584,80,reported,reported

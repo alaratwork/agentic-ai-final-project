@@ -1,0 +1,8 @@
+model,n_tasks,rich_success,poor_success,rich_only_right,poor_only_right,mcnemar_p
+deepseek-v4-flash,40,1.0000,1.0000,0,0,
+gpt-oss-120b,40,0.9750,1.0000,0,1,1.0000
+gpt-oss-20b,40,0.9750,1.0000,0,1,1.0000
+mistral-small-3.2,40,1.0000,1.0000,0,0,
+phi4-mini,40,0.8750,0.9750,1,5,0.2188
+qwen3-14b,40,1.0000,1.0000,0,0,
+qwen3.8-27b,40,1.0000,1.0000,0,0,

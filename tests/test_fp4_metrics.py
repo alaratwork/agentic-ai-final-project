@@ -19,9 +19,9 @@ import pytest
 
 from app.overlap import overlap_names
 from evals.episodes import LAYOUTS, load_tasks, spec_for
-from evals.fp4_metrics import (category, effect_rows, equivalence_rows, fp4_tables, hypothesis_rows,
-                               is_fp2, is_fp4, logistic_fit, mcnemar_exact, position_rows,
-                               role_tools, trend, warning_rows)
+from evals.fp4_metrics import (category, effect_rows, equivalence_rows, exploratory_rows, fp4_tables,
+                               hypothesis_rows, is_fp2, is_fp4, logistic_fit, mcnemar_exact,
+                               position_rows, role_tools, trend, warning_rows)
 from evals.metrics import pair_tools
 from evals.toolsets import tool_list
 # imports end
@@ -157,6 +157,46 @@ def test_warning_effect_on_verification_and_its_cost():
     assert met["H8 (n=2)"] == met["H8 (n=20)"] == "yes"
 
 
+def test_a_model_that_follows_the_name_not_the_slot():
+    # slot or name - always calling _a gives an _a share of 1, the earlier-listed share 1 when
+    # _a is earlier and 0 when _b is; following the slot instead gives 1 in both
+    def rows_for(rule):
+        rows = exploratory_rows(by_rule({"C0": (rule, {"sizes": (10, 50)})}))
+        return {(r["measure"], r["n_tools"]): r["rate"] for r in rows}
+    name = rows_for(lambda s: [pair_tools({"task_id": s.task_id})[0]])
+    slot = rows_for(lambda s: [earlier(s)])
+    for n in (10, 50):
+        assert (name[("named_a_first", n)], name[("earlier_when_a", n)], name[("earlier_when_b", n)]) == (1, 1, 0)
+        assert (slot[("earlier_when_a", n)], slot[("earlier_when_b", n)]) == (1, 1)
+        assert slot[("named_a_first", n)] == pytest.approx(0.5, abs=0.1)
+    assert ("named_a_first", 2) not in name          # at 2 tools _a is always listed first
+
+
+def test_both_tools_in_one_reply_is_told_apart_from_one_after_the_other():
+    # checks made up front - both tools in the same reply, or the second after the first
+    # result; only the warning episodes call both, half of them in one reply
+    def calls(s, same: bool):
+        a, b = pair_tools({"task_id": s.task_id})
+        return [{"tool": a, "step": 1}, {"tool": b, "step": 1 if same else 2}]
+    warned = specs("C0", (2,), variant="warning")
+    records = by_rule({"C0": (lambda s: [earlier(s)], {"sizes": (2,)})})
+    records += [record(s, []) | {"tool_calls": calls(s, i % 2 == 0)} for i, s in enumerate(warned)]
+    rows = {(r["measure"], r["variant"]): r["rate"] for r in exploratory_rows(records)}
+    assert rows[("both_called", "none")] == rows[("both_in_one_reply", "none")] == 0
+    assert rows[("both_called", "warning")] == 1
+    assert rows[("both_in_one_reply", "warning")] == 0.5
+
+
+def test_a_call_written_as_text_is_counted_by_the_tool_it_names():
+    # no structured call - a reply naming a relevant tool counts; one naming nothing does not
+    spec = spec_for("fc-01", "C0", n_tools=20, layout="ML")
+    a, _ = pair_tools({"task_id": "fc-01"})
+    texts = [f"{{{a} {{\"town\": \"Brennick\"}}}}\nFINAL: <high_c>", "FINAL: 14.2"]
+    records = [record(spec, []) | {"status": "no_tool_call", "final_text": t} for t in texts]
+    row = next(r for r in exploratory_rows(records) if r["measure"] == "text_call_names_relevant")
+    assert (row["n_tools"], row["n"], row["k"]) == (20, 2, 1)
+
+
 def test_single_tool_equivalence_uses_exact_mcnemar():
     # e0 - rich alone right on every task, poor alone wrong on 3: b=3, c=0
     records = []
@@ -201,11 +241,11 @@ def test_fp2_and_fp4_records_are_told_apart():
 
 
 def test_fp4_tables_have_every_table_per_model():
-    # tables - seven csvs, each row starting with its model
+    # tables - eight csvs, each row starting with its model
     records = by_rule({"C0": (lambda s: [earlier(s)], {"sizes": (2, 10)})})
     records += [r | {"model": "other"} for r in records]
     tables = fp4_tables(records)
-    assert len(tables) == 7
+    assert len(tables) == 8
     assert {r["model"] for r in tables["fp4_position"]} == {"m", "other"}
 
 # tests end
