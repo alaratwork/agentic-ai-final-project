@@ -554,3 +554,18 @@ Before the paid half we reviewed every file. All of these are fixed:
   adopted); the README has the steps that rebuild the paper. The main text ends on page 8.
 - Not done: the FP4 two-labeler grader audit (the paper states this as a limitation).
   511 tests pass.
+
+## Final check before FP4 submission (2026-12-16)
+- Paper review by a teammate (commit `bce84b0`): BiasBusters separates position from tool
+  identity (it rotates distinctly named tools), so the slot/name confound is now scoped to
+  two identical tools, as in Faghih et al.'s order check and our pilot; the discussion cites
+  Faghih for the identical-pair position preference; Bench2Robust is described by its full
+  recovery context, with its ablation (success statistics alone +1.7 points). Faghih's pages
+  stay 20954-20969 (printed paper and ACL Anthology). The main text still ends on page 8.
+- FP5 slides added in `presentation/` (pptx and a pdf copy).
+- README now opens with the FP4 research questions and findings instead of the pilot's, lists
+  `presentation/`, and explains why some `episodes.jsonl` files have more than 3,920 lines.
+- Checks: `score_eval.py` on a fresh copy of `results/fp4` gives metric files identical to
+  the committed ones; a clean rebuild of the paper gives the same text as `paper/main.pdf`.
+- The submitted version is tagged `fp4-submission`; the Canvas ZIP is `git archive` of that
+  tag. 511 tests pass.

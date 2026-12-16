@@ -2,7 +2,7 @@
 Alara Hakki - agentic ai
 final project: judging a tool by its cover
 DOCS layer - what the project is, its layout, how to set it up, run each condition and get the metrics
-Does: gives a new reader the question, the pilot results, the W10b layout and the three
+Does: gives a new reader the question, the main findings, the W10b layout and the three
       rules behind it, setup, the commands that matter (score, test, one episode, an
       experiment, the grader audit) and the condition table
 Does not: hold the full experiment detail - docs/experiment.md has every run option, metric
@@ -16,25 +16,35 @@ Reasoning: a reader should be able to install, run and read results from this pa
 **Do LLM agents choose tools by how they are described, or by how they behave?**
 
 When an agent has two tools that do the same job, all it sees before its first call is their
-names, descriptions and schemas. This project is an evaluation harness that measures:
+names, descriptions and schemas, and where they sit in the list. This project is an evaluation
+harness that measures, among 2 to 50 tools:
 
-1. **First choice:** does a richer description attract the first call?
-2. **Recovery:** after a tool fails, does the agent switch, and does a rich description slow that down?
-3. **Evidence:** does a shown reliability record outweigh the description?
+1. **First choice:** before any evidence, does the description, the slot in the list or the
+   name decide which tool gets the first call, and does that change as the toolset grows?
+2. **Updating:** after a tool fails with an explicit error or a silent wrong value, does the
+   agent switch or check, and does a warning that tools can be wrong make it check?
+3. **Evidence:** when shown each tool's recent success rate, does the agent follow it?
 
 The repository is packaged like the W10b example: the application in `app/` (the agent and
 the simulated tools it uses), and the evaluation suite that tests it in `evals/`.
 
-## Pilot results
+## Findings (FP4: 27,440 episodes, seven models, 40 tasks)
 
-- **Position beats description.** Agents almost always called whichever tool was listed first.
-  Once list order is balanced, the rich description wins about 50% of first calls (gpt-oss-20b 57%).
-- **Visible errors get handled; silent ones don't.** After a `503`, deepseek and qwen switched
-  tools every time, gpt-oss 55%, phi-4-mini never. No model ever double-checked a believable
-  wrong value. The paid models accepted it in 100% of cases.
-- **A reliability note barely helps.** Showing past success rates moved only qwen (68% chose
-  the better tool).
-- **The grader matches a human** on a blind 20-episode audit (20/20, Cohen's kappa 1.00).
+- **The name, not the slot.** With two tools, every model gave the first-listed tool 96% to
+  100% of its first calls to the pair. Among 10 to 50 tools, in layouts that separate slot from
+  name, five models called the tool named `_a` in 77% to 99% of relevant first calls wherever
+  it was listed; only Qwen3-14B followed the slot.
+- **Descriptions barely matter.** A rich description shifted first calls by at most 11
+  points, and by no more at 50 tools than at 2.
+- **Evidence moves few models.** At 50 tools, a note with each tool's recent success rate
+  moved only gpt-oss-120b and Qwen3-14B by more than 10 points.
+- **Visible errors get handled; silent ones don't.** After an explicit error, the six API
+  models switched tools in 69% to 100% of episodes. No model ever checked a silent wrong value.
+- **A warning does not create checking.** Telling the model that tools can be wrong did not
+  change this; it made some models call both tools up front instead.
+
+The paper is [`paper/main.pdf`](paper/main.pdf). The two-tool pilot (FP3: 1,600 episodes, four
+models) is in `results/pilot/`, with its grader audit (20/20 against a human, Cohen's kappa 1.00).
 
 ## Layout
 
@@ -74,6 +84,7 @@ make_figures.py             FP4's figures (pdf and png) from the metrics csvs
 results/<run>/<model>/      episodes.jsonl and manifest.jsonl; results/<run>/metrics/ and audit/
 docs/                       FP4 design and architecture diagram, experiment reference, capability design, build log
 paper/                      the FP4 paper: main.tex, sections/, figures/, refs.bib, make_tables.py
+presentation/               the FP5 talk: slides (pptx) and a pdf copy
 ```
 
 ## Three rules behind this layout
@@ -159,7 +170,9 @@ python make_figures.py results/fp4                           # results/fp4/figur
 ```
 
 `results/fp4/` already holds all 27,440 FP4 episodes (3,920 per model), so the last two
-commands reproduce every table and figure in the paper without a model call.
+commands reproduce every table and figure in the paper without a model call. A retried episode
+adds a second record to the file, and the scorer counts the last record for each episode id,
+so some `episodes.jsonl` files have more than 3,920 lines.
 
 The three models added in FP4 (`gpt-oss-120b`, `mistral-small-3.2` and `qwen3-14b`) run
 through OpenRouter with DeepInfra pinned, like the other paid models; the exact ids and
